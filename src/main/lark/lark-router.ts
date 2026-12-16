@@ -1,6 +1,7 @@
 // Direct 1:1 appId -> botId router, Who-can-ask authorization, 1/hr notice cap, and card callbacks.
 import {
   canActOnLocalConversation,
+  localGroupAllowed,
   localTurnAwayNotice,
   localSenderRole,
   takeLocalNotice
@@ -113,13 +114,19 @@ export class LarkRouter {
     }
     this.deps.stateStore.recordSeenPerson(app.appId, event.senderOpenId, '', this.now())
     const text = extractLarkMessageText(event.msgType, event.content, event.mentions, app.botOpenId)
-    const role = localSenderRole(bot, 'lark', app.appId, app.ownerOpenId, event.senderOpenId)
+    const personalRole = localSenderRole(
+      bot,
+      'lark',
+      app.appId,
+      app.ownerOpenId,
+      event.senderOpenId
+    )
 
     if (event.chatType === 'p2p') {
       if (text !== null && !bot.paused && (await this.tryManualOwnerPairing(app, event, text))) {
         return
       }
-      await this.routeTopLevel(app, bot, event, text, role, false)
+      await this.routeTopLevel(app, bot, event, text, personalRole, false)
       return
     }
     if (event.chatType !== 'group') {
@@ -128,6 +135,9 @@ export class LarkRouter {
     const mentionedBot = Boolean(
       app.botOpenId && event.mentions.some((m) => m.openId === app.botOpenId)
     )
+    const role =
+      personalRole ??
+      (mentionedBot && localGroupAllowed(bot, 'lark', app.appId, event.chatId) ? 'member' : null)
     const thread = this.deps.stateStore.findThread(app.appId, {
       threadId: event.threadId,
       rootMessageId: event.rootId
