@@ -2,7 +2,7 @@
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import { deliverLarkMessage, type ActiveLarkTurnUi } from './lark-bridge-delivery'
 import { buildStatusCard, type LarkCardStep } from './lark-cards'
-import { doneLarkTurnStepFields } from './lark-turn-progress'
+import { clearTrailingPatchTimer, doneLarkTurnStepFields } from './lark-turn-progress'
 import { larkReplyAccount, parseLarkConversationExternalId } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
 import type { LarkStateStore } from './lark-state-store'
@@ -61,6 +61,7 @@ export async function activateTurnStatusCard(params: {
       if (prev.statusMessageId && prev.statusMessageId !== turn.statusMessageId) {
         const oldId = prev.statusMessageId
         prev.statusMessageId = undefined
+        clearTrailingPatchTimer(prev)
         void deletePendingStatusCard(client, stateStore, turn.appId, oldId)
       }
     }
@@ -98,10 +99,12 @@ export async function releaseTurnSlot(
   if (queue && idx !== -1) {
     queue.splice(idx, 1)
   }
+  clearTrailingPatchTimer(turn)
   const running = mergeIntoRunning ? queue?.at(-1) : undefined
   if (running) {
     running.deliveryIds.push(...turn.deliveryIds)
     if (turn.statusMessageId) {
+      clearTrailingPatchTimer(running)
       running.statusMessageId = turn.statusMessageId
       running.lastPatchedAt = turn.lastPatchedAt
       stateStore?.upsertPendingStatusCard({
@@ -163,6 +166,7 @@ function collectAnsweredTurnCards(
     const cardId = turn.statusMessageId
     if (cardId && turn.deliveryIds.some((id) => answered.has(id))) {
       turn.statusMessageId = undefined
+      clearTrailingPatchTimer(turn)
       const live = doneLarkTurnStepFields(turn)
       const existing = byId.get(cardId)
       if (existing) {

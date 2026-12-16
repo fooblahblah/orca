@@ -16,7 +16,11 @@ import {
   type ActiveLarkTurnUi
 } from './lark-bridge-delivery'
 import { answerLarkPrompt, handleLarkPromptSeamEvent } from './lark-prompt-delivery'
-import { buildPatchedActivityCard } from './lark-turn-progress'
+import {
+  clearTrailingPatchTimer,
+  clearTurnsTimers,
+  dispatchLarkActivityPatch
+} from './lark-turn-progress'
 import { larkConversationExternalId, parseLarkConversationExternalId } from './lark-message-text'
 import { LarkReplyDrainer, larkReplyAccount } from './lark-reply-drainer'
 import type { LarkRestClient } from './lark-rest-client'
@@ -92,6 +96,7 @@ export class LarkBridge {
   stopWatching(): void {
     this.unwatch?.()
     this.unwatch = null
+    clearTurnsTimers(this.turns)
     this.turns.clear()
     this.ackReactions.forget()
     this.drainer.stop()
@@ -99,6 +104,7 @@ export class LarkBridge {
 
   clearApp(appId: string): void {
     const prefix = `${appId}:`
+    clearTurnsTimers(this.turns, prefix)
     for (const store of [this.turns, this.replyInThreadDisabled] as const) {
       for (const key of store.keys()) {
         if (key.startsWith(prefix)) {
@@ -281,37 +287,32 @@ export class LarkBridge {
       return
     }
     if (event.kind === 'unlinked') {
+      queue?.forEach(clearTrailingPatchTimer)
       await this.ackReactions.clearConversation(parsed.appId, externalId)
       return
     }
     if (event.kind === 'activity') {
-      const cardTurn = queue?.at(-1)
-      const card = cardTurn
-        ? buildPatchedActivityCard({
-            turn: cardTurn,
-            event,
-            externalId,
-            stateStore: this.deps.stateStore,
-            now: this.now(),
-            patchThrottleMs: this.patchThrottleMs,
-            canPatch: Boolean(client)
-          })
-        : null
-      if (client && card && cardTurn?.statusMessageId) {
-        await patchLiveStatusCard(
-          client,
-          this.deps.stateStore,
-          cardTurn.appId,
-          cardTurn.statusMessageId,
-          card
-        )
-      }
+      await dispatchLarkActivityPatch({
+        turns: this.turns,
+        externalId,
+        event,
+        stateStore: this.deps.stateStore,
+        now: this.now,
+        patchThrottleMs: this.patchThrottleMs,
+        getClient: this.deps.getClient,
+        isWatching: () => this.unwatch !== null,
+        patchCard: (c, appId, msgId, card) =>
+          patchLiveStatusCard(c, this.deps.stateStore, appId, msgId, card)
+      })
       return
     }
     if (event.kind !== 'turn-ended') {
       return
     }
     const ended = queue?.shift()
+    if (ended) {
+      clearTrailingPatchTimer(ended)
+    }
     if (queue && queue.length === 0) {
       this.turns.delete(externalId)
     }

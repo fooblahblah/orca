@@ -648,4 +648,85 @@ describe('LarkBridge status card recall', () => {
     )
     close()
   })
+
+  it('flushes throttled activity at the end of the 3s window and cancels the timer on turn end or dispose', async () => {
+    vi.useFakeTimers()
+    try {
+      const { bridge, routed, owed, emitActivity, advanceNow, endTurn, raw, close } = setup({
+        outcome: 'accepted'
+      })
+      await bridge.dispatchInbound(routed('om_msg_0001'))
+
+      // Two steps arrive within the initial 3s throttle window: neither patches immediately, one trailing timer schedules.
+      advanceNow(1_000)
+      emitActivity('Reading package.json')
+      await vi.advanceTimersByTimeAsync(500)
+      advanceNow(500)
+      emitActivity('Running ls -la')
+      await vi.advanceTimersByTimeAsync(1_400)
+      expect(raw.patchCardMessage).not.toHaveBeenCalled()
+
+      // At the end of the 3s window, a single trailing patch flushes both accumulated steps.
+      advanceNow(1_500)
+      await vi.advanceTimersByTimeAsync(150)
+      expect(raw.patchCardMessage).toHaveBeenCalledTimes(1)
+      expect(raw.patchCardMessage.mock.calls[0]?.[1]).toEqual(
+        expect.objectContaining({
+          config: expect.objectContaining({ summary: { content: 'Running ls -la' } }),
+          body: {
+            elements: [
+              expect.objectContaining({ tag: 'column_set' }),
+              expect.objectContaining({
+                tag: 'collapsible_panel',
+                expanded: true,
+                header: expect.objectContaining({
+                  title: { tag: 'plain_text', content: 'Steps (2)' }
+                }),
+                elements: [
+                  {
+                    tag: 'markdown',
+                    content: '✓ Reading package.json\n• **Running ls -la**'
+                  }
+                ]
+              })
+            ]
+          }
+        })
+      )
+
+      // Another throttled activity right before turn end must NOT fire after the turn settles.
+      advanceNow(500)
+      emitActivity('Editing report.md')
+      await vi.advanceTimersByTimeAsync(0)
+      endTurn()
+      owed.push({
+        ...answeredRow(1, 'oc_dm'),
+        fill: {
+          outcome: 'answered',
+          prose: 'Finished quickly.',
+          answerDeliveryId: 'om_msg_0001',
+          tookMs: 4_000,
+          filledAt: 1_700_000_004_000
+        }
+      })
+      await bridge.drainReplies(APP)
+      expect(raw.patchCardMessage).toHaveBeenCalledTimes(2)
+
+      advanceNow(5_000)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(raw.patchCardMessage).toHaveBeenCalledTimes(2)
+
+      // Pending trailing timer on a new turn is also cancelled on dispose (stopWatching).
+      await bridge.dispatchInbound(routed('om_msg_0002'))
+      advanceNow(500)
+      emitActivity('Checking logs')
+      await vi.advanceTimersByTimeAsync(0)
+      close()
+      advanceNow(5_000)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(raw.patchCardMessage).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
