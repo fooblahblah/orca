@@ -390,13 +390,28 @@ describe('Lark Card JSON 2.0 builder', () => {
     )
   })
 
-  it('bounds chat-list preview work on a 32 KB unmatched-bracket answer and strips table pipes', () => {
-    const brackets = '['.repeat(32_000)
-    const startedAt = performance.now()
-    const card = buildAnswerCard({ markdown: brackets, footerText: 'Scout' })
-    const elapsedMs = performance.now() - startedAt
-    expect(elapsedMs).toBeLessThan(100)
-    expect(card.config.summary?.content.endsWith('…')).toBe(true)
+  it('handles worst-case 32 KB adversarial preview inputs in linear time and strips table pipes', () => {
+    const adversarialInputs = [
+      '['.repeat(32_000),
+      `a\n${' \n'.repeat(1021)}x`,
+      `${'['.repeat(1020)}](${'a'.repeat(1020)}`,
+      '](a)'.repeat(600),
+      `${'[a]('.repeat(600)})`,
+      '**'.repeat(1024),
+      ' | - : '.repeat(500)
+    ]
+    for (const input of adversarialInputs) {
+      const startedAt = performance.now()
+      const card = buildAnswerCard({ markdown: input, footerText: 'Scout' })
+      expect(performance.now() - startedAt).toBeLessThan(20)
+      expect(card.config.summary?.content.length).toBeGreaterThan(0)
+    }
+
+    const blankLinesCard = buildAnswerCard({
+      markdown: `a\n${' \n'.repeat(1021)}x`,
+      footerText: 'Scout'
+    })
+    expect(blankLinesCard.config.summary?.content).toBe('a x')
 
     const tableMarkdown = [
       '| Service | Status | Latency |',
@@ -407,6 +422,54 @@ describe('Lark Card JSON 2.0 builder', () => {
     expect(tableCard.config.summary?.content).toBe('Service Status Latency Billing OK 42 ms')
     expect(tableCard.config.summary?.content).not.toContain('|')
     expect(tableCard.config.summary?.content).not.toContain('---')
+  })
+
+  it('bounds memory and stays fast under worst-case 32 KB answers, 120-char step titles, and 600+ steps', () => {
+    const state: LarkTurnActivityState = {}
+    const plan = Array.from({ length: 25 }, (_, i) => ({
+      title: `Plan step ${i} ${'汉'.repeat(110)}`,
+      status: i === 0 ? ('in_progress' as const) : ('pending' as const)
+    }))
+    const startedRecord = performance.now()
+    for (let i = 0; i < 600; i += 1) {
+      recordLarkTurnActivity(state, {
+        text: `Running step ${i} ${'*_~`[x](u)<at>'.repeat(10)}`,
+        steps: plan
+      })
+    }
+    expect(performance.now() - startedRecord).toBeLessThan(20)
+    expect(state.activityPhases).toHaveLength(20)
+    expect(state.planSteps).toHaveLength(20)
+    expect(state.seenActivityPhases?.size).toBe(500)
+
+    const liveSteps = buildLarkTurnSteps(state, { done: false })
+    const totalSteps = countLarkTurnSteps(state, liveSteps)
+    expect(totalSteps).toBe(620)
+
+    const startedStatus = performance.now()
+    const statusCard = buildStatusCard({
+      statusText: state.currentActivity!,
+      steps: liveSteps,
+      totalSteps,
+      canStop: true,
+      stopValue: { action: 'stop', externalId: 'cli_1:oc_1' }
+    })
+    expect(performance.now() - startedStatus).toBeLessThan(20)
+    expect(serializedCardByteLength(statusCard)).toBeLessThanOrEqual(LARK_CARD_MAX_BYTES)
+
+    const startedDelivery = performance.now()
+    const delivery = prepareAnswerDelivery({
+      markdown: `a\n${' \n'.repeat(1021)}${'x'.repeat(30_000)}`,
+      footerText: 'Scout',
+      workSummary: { steps: buildLarkTurnSteps(state, { done: true }), totalSteps, tookMs: 90_000 }
+    })
+    expect(performance.now() - startedDelivery).toBeLessThan(20)
+    expect(delivery.mode).toBe('file_upload')
+    if (delivery.mode === 'file_upload') {
+      expect(serializedCardByteLength(delivery.summaryCard)).toBeLessThanOrEqual(
+        LARK_CARD_MAX_BYTES
+      )
+    }
   })
 
   it('clears saved plan steps when an activity event omits steps', () => {

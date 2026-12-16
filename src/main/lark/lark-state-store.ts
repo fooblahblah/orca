@@ -1,6 +1,7 @@
 // Local async JSON state for Feishu/Lark: active threads, seen people, and 7-day message_id dedup.
 import {
   capForApp,
+  clonePendingStatusCard,
   deleteForApp,
   listForApp,
   pairKey,
@@ -76,11 +77,10 @@ export class LarkStateStore {
         this.seenMessages.set(pairKey(seen.appId, seen.messageId), seen)
       }
       for (const card of res.snapshot.pendingStatusCards ?? []) {
-        this.pendingStatusCards.set(pairKey(card.appId, card.messageId), {
-          ...card,
-          deliveryIds: [...card.deliveryIds],
-          ...(card.steps ? { steps: card.steps.map((step) => ({ ...step })) } : {})
-        })
+        this.pendingStatusCards.set(
+          pairKey(card.appId, card.messageId),
+          clonePendingStatusCard(card)
+        )
       }
     }
     this.loaded = true
@@ -207,12 +207,10 @@ export class LarkStateStore {
   }
 
   upsertPendingStatusCard(card: LarkPendingStatusCard): void {
-    const key = pairKey(card.appId, card.messageId)
-    this.pendingStatusCards.set(key, {
-      ...card,
-      deliveryIds: [...new Set(card.deliveryIds)],
-      ...(card.steps ? { steps: card.steps.map((step) => ({ ...step })) } : {})
-    })
+    this.pendingStatusCards.set(
+      pairKey(card.appId, card.messageId),
+      clonePendingStatusCard(card, true)
+    )
     capForApp(
       this.pendingStatusCards,
       card.appId,
@@ -224,6 +222,11 @@ export class LarkStateStore {
 
   hasPendingStatusCard(appId: string, messageId: string): boolean {
     return this.pendingStatusCards.has(pairKey(appId, messageId))
+  }
+
+  getPendingStatusCard(appId: string, messageId: string): LarkPendingStatusCard | undefined {
+    const entry = this.pendingStatusCards.get(pairKey(appId, messageId))
+    return entry ? clonePendingStatusCard(entry) : undefined
   }
 
   removePendingStatusCard(appId: string, messageId: string): boolean {
@@ -238,11 +241,7 @@ export class LarkStateStore {
     const out: LarkPendingStatusCard[] = []
     for (const entry of this.pendingStatusCards.values()) {
       if (entry.appId === appId && (externalId === undefined || entry.externalId === externalId)) {
-        out.push({
-          ...entry,
-          deliveryIds: [...entry.deliveryIds],
-          ...(entry.steps ? { steps: entry.steps.map((step) => ({ ...step })) } : {})
-        })
+        out.push(clonePendingStatusCard(entry))
       }
     }
     out.sort((a, b) => a.createdAt - b.createdAt)

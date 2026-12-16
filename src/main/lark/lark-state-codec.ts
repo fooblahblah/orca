@@ -99,6 +99,17 @@ export function pairKey(appId: string, id: string): string {
   return `${appId}\0${id}`
 }
 
+export function clonePendingStatusCard(
+  card: LarkPendingStatusCard,
+  dedupeDeliveries = false
+): LarkPendingStatusCard {
+  return {
+    ...card,
+    deliveryIds: dedupeDeliveries ? [...new Set(card.deliveryIds)] : [...card.deliveryIds],
+    ...(card.steps ? { steps: card.steps.map((step) => ({ ...step })) } : {})
+  }
+}
+
 export function isEnoent(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }

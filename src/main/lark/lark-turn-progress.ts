@@ -1,8 +1,9 @@
 // Live turn-activity step tracking, deduplication, and answer work-summary resolution for Lark.
 import type { ConnectorTurnActivityStep } from '../../shared/connectors/connector-turn-activity-contract'
 import {
+  LARK_STEP_TITLE_MAX_CHARS,
   buildStatusCard,
-  collapseCardLine,
+  clipCardChars,
   type LarkAnswerWorkSummary,
   type LarkCard2,
   type LarkCardStep
@@ -12,24 +13,32 @@ import type { LarkStateStore } from './lark-state-store'
 export type LarkTurnActivityState = {
   activityPhases?: string[]
   seenActivityPhases?: Set<string>
+  seenActivityOverflow?: number
   currentActivity?: string
   planSteps?: ConnectorTurnActivityStep[]
 }
 
 const MAX_TRACKED_ACTIVITY_PHASES = 20
+const MAX_SEEN_ACTIVITY_PHASES = 500
 
-/** Records a live activity event on a running turn, keeping the newest 20 phases and turn-wide title identity. */
+/** Records a live activity event on a running turn, keeping the newest 20 phases and bounded title identity. */
 export function recordLarkTurnActivity(
   state: LarkTurnActivityState,
   event: { text?: string; steps?: readonly ConnectorTurnActivityStep[] }
 ): void {
-  const text = event.text ? collapseCardLine(event.text) : ''
+  const text = event.text ? clipCardChars(event.text, LARK_STEP_TITLE_MAX_CHARS) : ''
   if (text) {
     state.currentActivity = text
     const phases = (state.activityPhases ??= [])
     const seen = (state.seenActivityPhases ??= new Set(phases))
-    seen.add(text)
     const existingIdx = phases.indexOf(text)
+    if (!seen.has(text) && existingIdx === -1) {
+      if (seen.size < MAX_SEEN_ACTIVITY_PHASES) {
+        seen.add(text)
+      } else {
+        state.seenActivityOverflow = (state.seenActivityOverflow ?? 0) + 1
+      }
+    }
     if (existingIdx !== -1) {
       if (existingIdx !== phases.length - 1) {
         phases.splice(existingIdx, 1)
@@ -42,7 +51,12 @@ export function recordLarkTurnActivity(
       }
     }
   }
-  state.planSteps = event.steps?.length ? event.steps.map((step) => ({ ...step })) : undefined
+  state.planSteps = event.steps?.length
+    ? event.steps.slice(0, MAX_TRACKED_ACTIVITY_PHASES).map((step) => ({
+        title: clipCardChars(step.title, LARK_STEP_TITLE_MAX_CHARS),
+        status: step.status
+      }))
+    : undefined
 }
 
 /** Total distinct steps observed this turn without double-counting evicted titles or overlapping plan tasks. */
@@ -50,11 +64,18 @@ export function countLarkTurnSteps(
   state: LarkTurnActivityState,
   steps: readonly LarkCardStep[]
 ): number {
-  const allTitles = new Set<string>(state.seenActivityPhases ?? state.activityPhases ?? [])
-  for (const step of steps) {
-    allTitles.add(step.title)
+  const seen = state.seenActivityPhases
+  if (!seen) {
+    return steps.length
   }
-  return allTitles.size
+  const retained = new Set(state.activityPhases ?? [])
+  let extra = 0
+  for (const step of steps) {
+    if (!seen.has(step.title) && !retained.has(step.title)) {
+      extra += 1
+    }
+  }
+  return seen.size + (state.seenActivityOverflow ?? 0) + extra
 }
 
 /** Snapshot of completed steps and overflow count for pending-card storage or direct turn-end settlement. */
@@ -77,9 +98,11 @@ export function buildLarkTurnSteps(
 ): LarkCardStep[] {
   const steps: LarkCardStep[] = []
   const byTitle = new Map<string, LarkCardStep>()
-  const current = state.currentActivity ? collapseCardLine(state.currentActivity) : ''
+  const current = state.currentActivity
+    ? clipCardChars(state.currentActivity, LARK_STEP_TITLE_MAX_CHARS)
+    : ''
   const upsert = (raw: string, status: LarkCardStep['status'], overwrite: boolean) => {
-    const title = collapseCardLine(raw)
+    const title = clipCardChars(raw, LARK_STEP_TITLE_MAX_CHARS)
     if (!title) {
       return
     }
@@ -95,11 +118,8 @@ export function buildLarkTurnSteps(
     steps.push(entry)
   }
   for (const raw of state.activityPhases ?? []) {
-    upsert(
-      raw,
-      options.done || collapseCardLine(raw) !== current ? 'completed' : 'in_progress',
-      false
-    )
+    const title = clipCardChars(raw, LARK_STEP_TITLE_MAX_CHARS)
+    upsert(title, options.done || title !== current ? 'completed' : 'in_progress', false)
   }
   for (const step of state.planSteps ?? []) {
     upsert(
@@ -120,15 +140,13 @@ function stepsEqual(a: readonly LarkCardStep[] | undefined, b: readonly LarkCard
 
 /** Updates persisted progress steps on a pending status card if it has not yet been patched into an answer. */
 export function syncPendingStatusCardSteps(
-  stateStore: Pick<LarkStateStore, 'listPendingStatusCards' | 'upsertPendingStatusCard'>,
+  stateStore: Pick<LarkStateStore, 'getPendingStatusCard' | 'upsertPendingStatusCard'>,
   appId: string,
   messageId: string,
   steps: readonly LarkCardStep[],
   stepCount?: number
 ): void {
-  const existing = stateStore
-    .listPendingStatusCards(appId)
-    .find((card) => card.messageId === messageId)
+  const existing = stateStore.getPendingStatusCard(appId, messageId)
   const persistedCount = stepCount !== undefined && stepCount > steps.length ? stepCount : undefined
   if (
     !existing ||
@@ -150,7 +168,7 @@ export function buildPatchedActivityCard(params: {
   turn: LarkTurnActivityState & { appId: string; statusMessageId?: string; lastPatchedAt: number }
   event: { text?: string; steps?: readonly ConnectorTurnActivityStep[] }
   externalId: string
-  stateStore: Pick<LarkStateStore, 'listPendingStatusCards' | 'upsertPendingStatusCard'>
+  stateStore: Pick<LarkStateStore, 'getPendingStatusCard' | 'upsertPendingStatusCard'>
   now: number
   patchThrottleMs: number
   canPatch: boolean

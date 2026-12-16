@@ -28,9 +28,9 @@ export type LarkAnswerWorkSummary = {
   tookMs?: number
 }
 
-const LARK_CARD_SUMMARY_MAX_BYTES = 120
+export const LARK_CARD_SUMMARY_MAX_BYTES = 120
 const LARK_CARD_SUMMARY_SCAN_MAX_CHARS = 2_048
-const LARK_STEP_TITLE_MAX_CHARS = 120
+export const LARK_STEP_TITLE_MAX_CHARS = 120
 
 export const collapseCardLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
@@ -98,20 +98,70 @@ export function formatCardSummary(text: string): string {
   return line ? truncateUtf8(line, LARK_CARD_SUMMARY_MAX_BYTES) : ''
 }
 
+function isTableSeparatorLine(line: string): boolean {
+  if (!line.includes('|') || !line.includes('--')) {
+    return false
+  }
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '')
+  const cells = trimmed.split('|')
+  return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell.trim()))
+}
+
+/** Linear-time single-line Markdown link/image stripper (`[label](url)` / `![alt](url)` -> `label`). */
+function stripLineLinks(line: string): string {
+  if (!line.includes('](') || !line.includes(')')) {
+    return line
+  }
+  let out = ''
+  let cursor = 0
+  while (cursor < line.length) {
+    const mid = line.indexOf('](', cursor)
+    if (mid === -1) {
+      out += line.slice(cursor)
+      break
+    }
+    const close = line.indexOf(')', mid + 2)
+    if (close === -1) {
+      out += line.slice(cursor)
+      break
+    }
+    let open = mid - 1
+    while (open >= cursor && line[open] !== '[') {
+      open -= 1
+    }
+    if (open < cursor) {
+      out += line.slice(cursor, mid + 2)
+      cursor = mid + 2
+      continue
+    }
+    const start = open > cursor && line[open - 1] === '!' ? open - 1 : open
+    out += line.slice(cursor, start) + line.slice(open + 1, mid)
+    cursor = close + 1
+  }
+  return out
+}
+
 export function markdownSummaryPreview(markdown: string, fallback?: string): string | undefined {
-  // Scan only a bounded prefix so adversarial 32 KB inputs (e.g. unmatched brackets) stay sub-millisecond.
+  // Process only a bounded prefix line-by-line with horizontal whitespace only so worst-case 32 KB inputs stay O(1).
   const prefix = sliceAtCodeUnitLimit(markdown, LARK_CARD_SUMMARY_SCAN_MAX_CHARS)
-  const plain = prefix
-    .replace(/```[^\n]*\n?/g, ' ')
-    .replace(/!\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
-    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
-    .replace(/`([^`\n]*)`/g, '$1')
-    .replace(/(\*\*|__|~~)(.*?)\1/g, '$2')
-    .replace(/(^|\n)\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*(?=\n|$)/g, '$1')
-    .replace(/\|/g, ' ')
-    .replace(/(^|\n)\s{0,3}(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/g, '$1')
+  const parts: string[] = []
+  for (const rawLine of prefix.split('\n')) {
+    if (/^[ \t]*```/.test(rawLine) || isTableSeparatorLine(rawLine)) {
+      continue
+    }
+    const cleaned = stripLineLinks(rawLine)
+      .replace(/^[ \t]{0,3}(?:#{1,6}[ \t]+|>[ \t]*|[-*+][ \t]+|\d+\.[ \t]+)/, '')
+      .replace(/\*\*|__|~~|`/g, '')
+      .replace(/\|/g, ' ')
+    const line = collapseCardLine(cleaned)
+    if (line) {
+      parts.push(line)
+    }
+  }
   return (
-    formatCardSummary(plain) || (fallback ? formatCardSummary(fallback) : undefined) || undefined
+    formatCardSummary(parts.join(' ')) ||
+    (fallback ? formatCardSummary(fallback) : undefined) ||
+    undefined
   )
 }
 
