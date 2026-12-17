@@ -1,4 +1,30 @@
 {
+  "mergeQueue": {
+    "chipAlert": "One of your PRs was removed from the merge queue",
+    "chipLabel": "Merge queue: {{count}} queued",
+    "dismiss": "Dismiss",
+    "empty": "The queue is empty.",
+    "etaHours": "~{{hours}}h {{minutes}}m",
+    "etaMinutes": "~{{count}}m",
+    "jobMinutes": "{{count}}m",
+    "loadingJobs": "Loading jobs…",
+    "loadingLog": "Loading log…",
+    "merged": "Merged",
+    "noJobs": "No jobs reported yet.",
+    "noLog": "No log excerpt available.",
+    "openOnGitHub": "Open on GitHub",
+    "popoverLabel": "Merge queue",
+    "removed": "Removed from queue",
+    "stale": "Out of date",
+    "state": {
+      "locked": "Locked",
+      "mergeable": "Ready to merge",
+      "running": "Running checks",
+      "unmergeable": "Cannot merge",
+      "waiting": "Waiting"
+    },
+    "title": "{{repo}} merge queue ({{count}})"
+  },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
     "stopping": "Wait for the agent to stop before sending the queue.",
@@ -35822,31 +35848,5 @@
   "forms": {
     "required": "This field is required.",
     "port": "Enter a port from 1 to 65535."
-  },
-  "mergeQueue": {
-    "chipAlert": "One of your PRs was removed from the merge queue",
-    "chipLabel": "Merge queue: {{count}} queued",
-    "dismiss": "Dismiss",
-    "empty": "The queue is empty.",
-    "etaHours": "~{{hours}}h {{minutes}}m",
-    "etaMinutes": "~{{count}}m",
-    "jobMinutes": "{{count}}m",
-    "loadingJobs": "Loading jobs…",
-    "loadingLog": "Loading log…",
-    "merged": "Merged",
-    "noJobs": "No jobs reported yet.",
-    "noLog": "No log excerpt available.",
-    "openOnGitHub": "Open on GitHub",
-    "popoverLabel": "Merge queue",
-    "removed": "Removed from queue",
-    "stale": "Out of date",
-    "state": {
-      "locked": "Locked",
-      "mergeable": "Ready to merge",
-      "running": "Running checks",
-      "unmergeable": "Cannot merge",
-      "waiting": "Waiting"
-    },
-    "title": "{{repo}} merge queue ({{count}})"
   }
 }
