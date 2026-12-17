@@ -55,6 +55,11 @@ function EntryRow({
           <span className="min-w-0 flex-1 truncate" title={entry.title}>
             <span className="text-muted-foreground">#{entry.prNumber}</span> {entry.title}
           </span>
+          {entry.author && (
+            <span className="max-w-24 shrink-0 truncate text-muted-foreground" title={entry.author}>
+              {entry.author}
+            </span>
+          )}
           <span
             className={cn(
               'shrink-0',
