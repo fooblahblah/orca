@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useMergeQueueStore } from '@/store/merge-queue/merge-queue-store'
 import type { Repo } from '../../../../../../../shared/repository/repo-types'
+import type { ExecutionHostId } from '../../../../../../../shared/execution-host/execution-host'
 import { isFolderRepo } from '../../../../../../../shared/repository/repo-kind'
 import {
   MERGE_QUEUE_POLL_MS,
@@ -29,6 +30,22 @@ export function canReadMergeQueue(repo: MergeQueueRepo): boolean {
     !isFolderRepo(repo) &&
     !repo.executionHostId?.startsWith('runtime:')
   )
+}
+
+/** The queue belongs to the GitHub repo, so a project spanning hosts reads through any registration Orca can read. */
+export function pickMergeQueueRepo(
+  repo: Repo,
+  hostRepos?: ReadonlyMap<ExecutionHostId, Repo>
+): Repo {
+  if (canReadMergeQueue(repo)) {
+    return repo
+  }
+  for (const candidate of hostRepos?.values() ?? []) {
+    if (canReadMergeQueue(candidate)) {
+      return candidate
+    }
+  }
+  return repo
 }
 
 export async function refreshMergeQueue(repo: MergeQueueRepo): Promise<void> {

@@ -361,7 +361,9 @@ export function renderWorktreeSectionHeaderRow(
                     onDelete={ctx.onDeleteProjectGroup}
                   />
                   {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
-                  {isRepoHeader ? <MergeQueueChip repo={row.repo!} /> : null}
+                  {isRepoHeader ? (
+                    <MergeQueueChip repo={row.repo!} hostRepos={row.hostRepos} />
+                  ) : null}
                 </div>
               </div>
             </div>

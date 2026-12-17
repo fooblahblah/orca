@@ -5,14 +5,26 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useMergeQueueStore } from '@/store/merge-queue/merge-queue-store'
 import type { Repo } from '../../../../../../../shared/repository/repo-types'
+import type { ExecutionHostId } from '../../../../../../../shared/execution-host/execution-host'
 import { formatMergeQueueEta, summarizeMergeQueue } from './merge-queue-summary'
 import { MergeQueuePopoverContent } from './MergeQueuePopoverContent'
-import { refreshMergeQueue, useMergeQueuePolling } from './use-merge-queue-polling'
+import {
+  pickMergeQueueRepo,
+  refreshMergeQueue,
+  useMergeQueuePolling
+} from './use-merge-queue-polling'
 
 const stopHeaderGesture = (event: React.SyntheticEvent): void => event.stopPropagation()
 
 /** Merge queue status for a repo header; renders nothing for repos without a queue. */
-export function MergeQueueChip({ repo }: { repo: Repo }): React.JSX.Element | null {
+export function MergeQueueChip({
+  repo: headerRepo,
+  hostRepos
+}: {
+  repo: Repo
+  hostRepos?: ReadonlyMap<ExecutionHostId, Repo>
+}): React.JSX.Element | null {
+  const repo = pickMergeQueueRepo(headerRepo, hostRepos)
   useMergeQueuePolling(repo)
   const t = useTranslate()
   const result = useMergeQueueStore((state) => state.byRepo[repo.id])
