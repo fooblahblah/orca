@@ -8,6 +8,7 @@ import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { registerGitHubPRRefreshHandlers } from './github-pr-refresh-handlers'
 import { broadcastGitHubWorkItemMutation } from './github-work-item-mutation-events'
 import { registerLazyGitHubSecondaryHandlers } from './lazy-github-secondary-handlers'
+import { MERGE_QUEUE_CHANNELS } from './merge-queue-channels'
 
 const GITHUB_WORK_ITEM_CHANNELS = [
   'gh:issue',
@@ -56,6 +57,12 @@ export function registerGitHubHandlers(
   registerLazyIpcHandleGroup(GITHUB_PR_READ_CHANNELS, async (ipc) => {
     const { registerGitHubPRReadHandlers } = await import('./github-pr-read-handlers')
     registerGitHubPRReadHandlers(store, ipc)
+  })
+
+  clearChannels(MERGE_QUEUE_CHANNELS)
+  registerLazyIpcHandleGroup(MERGE_QUEUE_CHANNELS, async (ipc) => {
+    const { registerMergeQueueHandlers } = await import('./merge-queue-handlers')
+    registerMergeQueueHandlers(store, ipc)
   })
 
   registerLazyGitHubSecondaryHandlers(store)
