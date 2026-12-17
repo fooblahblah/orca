@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { CircleAlert, GitMerge } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
@@ -18,7 +18,24 @@ export function MergeQueueChip({ repo }: { repo: Repo }): React.JSX.Element | nu
   const result = useMergeQueueStore((state) => state.byRepo[repo.id])
   const open = useMergeQueueStore((state) => state.openRepoId === repo.id)
   const summary = summarizeMergeQueue(result)
-  if (summary.tone === 'hidden' || result?.status !== 'ok') {
+  const hidden = summary.tone === 'hidden' || result?.status !== 'ok'
+
+  // Why: Radix never reports a close when the chip hides or unmounts, which would pin the fast poll.
+  useEffect(() => {
+    if (hidden && open) {
+      useMergeQueueStore.getState().setOpen(null)
+    }
+  }, [hidden, open])
+  useEffect(
+    () => () => {
+      if (useMergeQueueStore.getState().openRepoId === repo.id) {
+        useMergeQueueStore.getState().setOpen(null)
+      }
+    },
+    [repo.id]
+  )
+
+  if (hidden || result?.status !== 'ok') {
     return null
   }
   const snapshot = result.snapshot

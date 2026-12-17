@@ -131,13 +131,19 @@ export function parseGitHubMergeQueueResponse(
   }
 }
 
+function isFromThisVisit(createdAt: string | null, enqueuedAt: string): boolean {
+  const removedAt = createdAt ? Date.parse(createdAt) : Number.NaN
+  const queuedAt = Date.parse(enqueuedAt)
+  return Number.isNaN(queuedAt) || (!Number.isNaN(removedAt) && removedAt >= queuedAt)
+}
+
 /** Reads a batched `pr<N>: pullRequest(...)` query; anything unproven stays 'unknown'. */
 export function parseDepartureClassifications(
   stdout: string,
-  prNumbers: number[]
+  departed: Pick<HostedMergeQueueEntry, 'prNumber' | 'enqueuedAt'>[]
 ): DepartureClassification[] {
   const repository = obj(obj(obj(JSON.parse(stdout))?.data)?.repository)
-  return prNumbers.map((prNumber): DepartureClassification => {
+  return departed.map(({ prNumber, enqueuedAt }): DepartureClassification => {
     const pr = obj(repository?.[`pr${prNumber}`])
     if (!pr) {
       return { prNumber, kind: 'unknown' }
@@ -147,7 +153,8 @@ export function parseDepartureClassifications(
     }
     const nodes = obj(pr.timelineItems)?.nodes
     const removal = Array.isArray(nodes) ? nodes.map(obj).find(Boolean) : null
-    if (!removal) {
+    // Why: an event from an earlier queue visit says nothing about this exit; wait for proof.
+    if (!removal || !isFromThisVisit(str(removal.createdAt), enqueuedAt)) {
       return { prNumber, kind: 'unknown' }
     }
     return { prNumber, kind: 'removed', reason: str(removal.reason) }

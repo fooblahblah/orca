@@ -45,7 +45,8 @@ export async function refreshMergeQueue(repo: MergeQueueRepo): Promise<void> {
 type Cadence = keyof typeof MERGE_QUEUE_POLL_MS | 'off'
 
 function cadenceFor(result: HostedMergeQueueReadResult | undefined, open: boolean): Cadence {
-  if (result?.status === 'unsupported') {
+  // A repo without a queue is read once per mount, not polled (spec anti-goal).
+  if (result?.status === 'unsupported' || result?.status === 'no-queue') {
     return 'off'
   }
   if (result?.status !== 'ok') {

@@ -109,18 +109,45 @@ describe('parseDepartureClassifications', () => {
       data: {
         repository: {
           pr1: { merged: true, timelineItems: { nodes: [] } },
-          pr2: { merged: false, timelineItems: { nodes: [{ reason: 'CI failed' }] } },
+          pr2: {
+            merged: false,
+            timelineItems: {
+              nodes: [{ reason: 'CI failed', createdAt: '2026-12-17T10:05:00Z' }]
+            }
+          },
           pr3: { merged: false, timelineItems: { nodes: [] } },
           pr4: null
         }
       }
     })
-    expect(parseDepartureClassifications(stdout, [1, 2, 3, 4, 5])).toEqual([
+    const departed = [1, 2, 3, 4, 5].map((prNumber) => ({
+      prNumber,
+      enqueuedAt: '2026-12-17T10:00:00Z'
+    }))
+    expect(parseDepartureClassifications(stdout, departed)).toEqual([
       { prNumber: 1, kind: 'merged', reason: null },
       { prNumber: 2, kind: 'removed', reason: 'CI failed' },
       { prNumber: 3, kind: 'unknown' },
       { prNumber: 4, kind: 'unknown' },
       { prNumber: 5, kind: 'unknown' }
     ])
+  })
+
+  it('ignores a removal event from before this queue visit', () => {
+    const stdout = JSON.stringify({
+      data: {
+        repository: {
+          pr9: {
+            merged: false,
+            timelineItems: {
+              nodes: [{ reason: 'old failure', createdAt: '2026-12-10T09:00:00Z' }]
+            }
+          }
+        }
+      }
+    })
+    expect(
+      parseDepartureClassifications(stdout, [{ prNumber: 9, enqueuedAt: '2026-12-17T10:00:00Z' }])
+    ).toEqual([{ prNumber: 9, kind: 'unknown' }])
   })
 })

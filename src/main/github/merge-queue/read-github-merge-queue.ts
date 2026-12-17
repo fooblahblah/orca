@@ -135,7 +135,7 @@ async function classifyDepartures(
   const fields = departed
     .map(
       (entry) =>
-        `pr${entry.prNumber}: pullRequest(number: ${entry.prNumber}) { merged timelineItems(last: 1, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason } } } }`
+        `pr${entry.prNumber}: pullRequest(number: ${entry.prNumber}) { merged timelineItems(last: 1, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason createdAt } } } }`
     )
     .join(' ')
   try {
@@ -145,10 +145,7 @@ async function classifyDepartures(
       `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields} } }`,
       { owner: ownerRepo.owner, repo: ownerRepo.repo }
     )
-    return parseDepartureClassifications(
-      stdout,
-      departed.map((entry) => entry.prNumber)
-    )
+    return parseDepartureClassifications(stdout, departed)
   } catch {
     return unknown
   }
