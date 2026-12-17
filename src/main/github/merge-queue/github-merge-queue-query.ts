@@ -3,6 +3,7 @@ import type {
   HostedMergeQueueEntryState,
   HostedMergeQueueSnapshot
 } from '../../../shared/source-control/merge-queue/hosted-merge-queue-types'
+import type { DepartureClassification } from './merge-queue-departures'
 
 export const GITHUB_DEFAULT_BRANCH_QUERY = `query($owner: String!, $repo: String!) {
   repository(owner: $owner, name: $repo) { defaultBranchRef { name } }
@@ -63,8 +64,12 @@ function str(value: unknown): string | null {
   return typeof value === 'string' ? value : null
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
 function obj(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
+  return isRecord(value) ? value : null
 }
 
 function login(value: unknown): string | null {
@@ -124,4 +129,27 @@ export function parseGitHubMergeQueueResponse(
       entries: parsed
     }
   }
+}
+
+/** Reads a batched `pr<N>: pullRequest(...)` query; anything unproven stays 'unknown'. */
+export function parseDepartureClassifications(
+  stdout: string,
+  prNumbers: number[]
+): DepartureClassification[] {
+  const repository = obj(obj(obj(JSON.parse(stdout))?.data)?.repository)
+  return prNumbers.map((prNumber): DepartureClassification => {
+    const pr = obj(repository?.[`pr${prNumber}`])
+    if (!pr) {
+      return { prNumber, kind: 'unknown' }
+    }
+    if (pr.merged === true) {
+      return { prNumber, kind: 'merged', reason: null }
+    }
+    const nodes = obj(pr.timelineItems)?.nodes
+    const removal = Array.isArray(nodes) ? nodes.map(obj).find(Boolean) : null
+    if (!removal) {
+      return { prNumber, kind: 'unknown' }
+    }
+    return { prNumber, kind: 'removed', reason: str(removal.reason) }
+  })
 }

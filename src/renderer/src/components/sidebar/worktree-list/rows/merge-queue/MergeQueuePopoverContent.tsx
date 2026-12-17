@@ -2,6 +2,7 @@ import React from 'react'
 import { ChevronRight, CircleCheck, CircleX, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useMergeQueueStore } from '@/store/merge-queue/merge-queue-store'
@@ -25,7 +26,7 @@ function stateLabel(state: HostedMergeQueueEntryState, t: Translate): string {
       return t('mergeQueue.state.unmergeable', 'Cannot merge')
     case 'locked':
       return t('mergeQueue.state.locked', 'Locked')
-    default:
+    case 'waiting':
       return t('mergeQueue.state.waiting', 'Waiting')
   }
 }
@@ -113,7 +114,7 @@ function DepartureRow({
       )}
       <button
         type="button"
-        onClick={() => void window.api.shell.openUrl(departure.url)}
+        onClick={() => openAppHttpLink(departure.url)}
         className="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline"
         title={departure.title}
       >
@@ -170,7 +171,7 @@ export function MergeQueuePopoverContent({
             type="button"
             size="xs"
             variant="ghost"
-            onClick={() => void window.api.shell.openUrl(snapshot.queueUrl!)}
+            onClick={() => openAppHttpLink(snapshot.queueUrl!)}
           >
             <ExternalLink className="size-3" />
             {t('mergeQueue.openOnGitHub', 'Open on GitHub')}

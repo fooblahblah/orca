@@ -12,6 +12,7 @@ import type { GhExecOptions } from '../client/github-exec-scope'
 import {
   GITHUB_DEFAULT_BRANCH_QUERY,
   GITHUB_MERGE_QUEUE_QUERY,
+  parseDepartureClassifications,
   parseGitHubMergeQueueResponse
 } from './github-merge-queue-query'
 import {
@@ -144,29 +145,10 @@ async function classifyDepartures(
       `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields} } }`,
       { owner: ownerRepo.owner, repo: ownerRepo.repo }
     )
-    const repository = (JSON.parse(stdout) as { data?: { repository?: Record<string, unknown> } })
-      .data?.repository
-    return departed.map((entry): DepartureClassification => {
-      const pr = repository?.[`pr${entry.prNumber}`] as
-        | { merged?: unknown; timelineItems?: { nodes?: ({ reason?: unknown } | null)[] } }
-        | null
-        | undefined
-      if (!pr) {
-        return { prNumber: entry.prNumber, kind: 'unknown' }
-      }
-      if (pr.merged === true) {
-        return { prNumber: entry.prNumber, kind: 'merged', reason: null }
-      }
-      const removal = pr.timelineItems?.nodes?.find(Boolean)
-      if (!removal) {
-        return { prNumber: entry.prNumber, kind: 'unknown' }
-      }
-      return {
-        prNumber: entry.prNumber,
-        kind: 'removed',
-        reason: typeof removal.reason === 'string' ? removal.reason : null
-      }
-    })
+    return parseDepartureClassifications(
+      stdout,
+      departed.map((entry) => entry.prNumber)
+    )
   } catch {
     return unknown
   }

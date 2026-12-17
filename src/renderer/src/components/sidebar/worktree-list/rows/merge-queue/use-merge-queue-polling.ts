@@ -8,7 +8,22 @@ import {
   type HostedMergeQueueReadResult
 } from '../../../../../../../shared/source-control/merge-queue/hosted-merge-queue-types'
 
-export function canReadMergeQueue(repo: Repo): boolean {
+type MergeQueueRepo = Pick<Repo, 'id' | 'path' | 'kind' | 'executionHostId'>
+
+const READ_STATUSES = new Set(['ok', 'no-queue', 'unsupported', 'error'])
+
+// Why: a client without the handler (web fallback) answers with a default, not a result.
+function isReadResult(value: unknown): value is HostedMergeQueueReadResult {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'status' in value &&
+    typeof value.status === 'string' &&
+    READ_STATUSES.has(value.status)
+  )
+}
+
+export function canReadMergeQueue(repo: MergeQueueRepo): boolean {
   return (
     Boolean(window.api?.mergeQueue) &&
     !isFolderRepo(repo) &&
@@ -16,15 +31,14 @@ export function canReadMergeQueue(repo: Repo): boolean {
   )
 }
 
-export async function refreshMergeQueue(repo: Repo): Promise<void> {
+export async function refreshMergeQueue(repo: MergeQueueRepo): Promise<void> {
   const api = window.api?.mergeQueue
   if (!api || !canReadMergeQueue(repo)) {
     return
   }
   const result: unknown = await api.read({ repoPath: repo.path, repoId: repo.id }).catch(() => null)
-  // Why: a client without the handler (web fallback) answers with a default, not a result.
-  if (result && typeof result === 'object' && 'status' in result) {
-    useMergeQueueStore.getState().setResult(repo.id, result as HostedMergeQueueReadResult)
+  if (isReadResult(result)) {
+    useMergeQueueStore.getState().setResult(repo.id, result)
   }
 }
 
@@ -43,28 +57,23 @@ function cadenceFor(result: HostedMergeQueueReadResult | undefined, open: boolea
 
 /** Reads this repo's queue on mount, then at a cadence set by what the last read found. */
 export function useMergeQueuePolling(repo: Repo): void {
+  const { id, path, kind, executionHostId } = repo
   const cadence = useMergeQueueStore((state) =>
-    cadenceFor(state.byRepo[repo.id], state.openRepoId === repo.id)
+    cadenceFor(state.byRepo[id], state.openRepoId === id)
   )
-  const enabled = canReadMergeQueue(repo)
 
   useEffect(() => {
-    if (enabled) {
-      void refreshMergeQueue(repo)
-    }
-    // Why: re-read only when the repo identity changes, not on every Repo object refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, repo.id])
+    void refreshMergeQueue({ id, path, kind, executionHostId })
+  }, [id, path, kind, executionHostId])
 
   useEffect(() => {
-    if (!enabled || cadence === 'off') {
+    if (cadence === 'off' || !canReadMergeQueue({ id, path, kind, executionHostId })) {
       return
     }
     return installWindowVisibilityInterval({
-      run: () => void refreshMergeQueue(repo),
+      run: () => void refreshMergeQueue({ id, path, kind, executionHostId }),
       intervalMs: MERGE_QUEUE_POLL_MS[cadence],
       slowWhileUnfocused: true
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, cadence, repo.id])
+  }, [cadence, id, path, kind, executionHostId])
 }

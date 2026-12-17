@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseGitHubMergeQueueResponse } from './github-merge-queue-query'
+import {
+  parseDepartureClassifications,
+  parseGitHubMergeQueueResponse
+} from './github-merge-queue-query'
 
 type Node = Record<string, unknown> | null
 
@@ -97,5 +100,27 @@ describe('parseGitHubMergeQueueResponse', () => {
       'main'
     )
     expect(parsed.queue?.entries.map((e) => e.prNumber)).toEqual([102])
+  })
+})
+
+describe('parseDepartureClassifications', () => {
+  it('classifies merged, removed with reason, and unproven exits as unknown', () => {
+    const stdout = JSON.stringify({
+      data: {
+        repository: {
+          pr1: { merged: true, timelineItems: { nodes: [] } },
+          pr2: { merged: false, timelineItems: { nodes: [{ reason: 'CI failed' }] } },
+          pr3: { merged: false, timelineItems: { nodes: [] } },
+          pr4: null
+        }
+      }
+    })
+    expect(parseDepartureClassifications(stdout, [1, 2, 3, 4, 5])).toEqual([
+      { prNumber: 1, kind: 'merged', reason: null },
+      { prNumber: 2, kind: 'removed', reason: 'CI failed' },
+      { prNumber: 3, kind: 'unknown' },
+      { prNumber: 4, kind: 'unknown' },
+      { prNumber: 5, kind: 'unknown' }
+    ])
   })
 })

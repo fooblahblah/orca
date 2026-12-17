@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Circle, CircleCheck, CircleMinus, CircleX, ExternalLink, Loader2 } from 'lucide-react'
 import { CheckJobLogTail } from '@/components/right-sidebar/checks-panel/logs/check-job-log-tail'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Repo } from '../../../../../../../shared/repository/repo-types'
@@ -93,8 +94,8 @@ export function MergeQueueEntryJobs({ repo, sha }: { repo: Repo; sha: string }):
   }
   return (
     <ul className="flex flex-col py-0.5">
-      {jobs.map((job, index) => {
-        const key = `${job.checkRunId ?? job.name}-${index}`
+      {jobs.map((job) => {
+        const key = String(job.checkRunId ?? `${job.name}|${job.url ?? ''}`)
         const failed = job.conclusion !== null && FAILED.has(job.conclusion)
         const minutes = jobMinutes(job)
         return (
@@ -122,7 +123,7 @@ export function MergeQueueEntryJobs({ repo, sha }: { repo: Repo; sha: string }):
                   type="button"
                   aria-label={t('mergeQueue.openOnGitHub', 'Open on GitHub')}
                   title={t('mergeQueue.openOnGitHub', 'Open on GitHub')}
-                  onClick={() => void window.api.shell.openUrl(job.url!)}
+                  onClick={() => openAppHttpLink(job.url!)}
                   className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
                 >
                   <ExternalLink className="size-3" />
