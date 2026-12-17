@@ -50,6 +50,7 @@ import { SectionHeaderCollapseAffordance } from './SectionHeaderCollapseAffordan
 import { getWorktreeOptionId } from './option-dom'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { Translate } from '@/i18n/use-translate'
+import { MergeQueueChip } from './merge-queue/MergeQueueChip'
 
 export function renderWorktreeSectionHeaderRow(
   args: {
@@ -360,6 +361,7 @@ export function renderWorktreeSectionHeaderRow(
                     onDelete={ctx.onDeleteProjectGroup}
                   />
                   {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
+                  {isRepoHeader ? <MergeQueueChip repo={row.repo!} /> : null}
                 </div>
               </div>
             </div>
