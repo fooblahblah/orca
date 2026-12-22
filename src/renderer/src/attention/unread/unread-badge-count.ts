@@ -104,7 +104,7 @@ export function countUnreadParentsKeptByChildren(
     .length
 }
 
-function listUnreadParentsKeptByChildren(
+export function listUnreadParentsKeptByChildren(
   ownedElsewhere: readonly Worktree[],
   childrenByParent: ReadonlyMap<string, readonly Worktree[]>,
   sources: WorktreeCountSources,

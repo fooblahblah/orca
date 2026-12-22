@@ -26,7 +26,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 
 /** Inputs both counts read: which hosts the sidebar shows. */
-function sameHostScope(previous: AppState, next: AppState): boolean {
+export function sameHostScope(previous: AppState, next: AppState): boolean {
   return (
     previous.workspaceHostScope === next.workspaceHostScope &&
     previous.visibleWorkspaceHostIds === next.visibleWorkspaceHostIds &&
@@ -62,7 +62,7 @@ function sameFolderInputs(previous: AppState, next: AppState): boolean {
 type BucketCount = { bucket: readonly Worktree[] } & BucketUnread
 type WorktreeCountScope = Parameters<typeof countUnreadWorktreesInBucket>[1]
 
-function samePairings(
+export function samePairings(
   previous: ReadonlyMap<string, string> | null,
   next: ReadonlyMap<string, string> | null
 ): boolean {

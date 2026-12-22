@@ -1,6 +1,7 @@
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import type { GroupHeaderRow, Row } from '../../../../shared/sidebar-list/row-types'
+import type { GroupHeaderRow } from '../../../../shared/sidebar-list/row-types'
+import type { HostSectionRow } from '../../../../shared/sidebar-list/hosts/host-section-rows'
 import { getProjectGroupHeaderKey } from '../../../../shared/sidebar-list/sections/group-keys'
 import { lineageIdentities } from '../../../../shared/sidebar-list/worktree-lineage-range'
 import {
@@ -17,7 +18,10 @@ export type HiddenUnreadPlacement = {
 
 export const NO_HIDDEN_UNREAD: HiddenUnreadPlacement = { byHeaderKey: new Map(), unplaced: [] }
 
-function seenIdentities(rows: readonly Row[], seenElsewhere: ReadonlySet<string>): Set<string> {
+function seenIdentities(
+  rows: readonly HostSectionRow[],
+  seenElsewhere: ReadonlySet<string>
+): Set<string> {
   const seen = new Set<string>(seenElsewhere)
   for (const row of rows) {
     if (row.type !== 'item') {
@@ -36,7 +40,7 @@ function seenIdentities(rows: readonly Row[], seenElsewhere: ReadonlySet<string>
 
 /** Badge-counted unread minus what the sidebar draws, placed on the nearest drawn header. */
 export function placeHiddenUnread(args: {
-  rows: readonly Row[]
+  rows: readonly HostSectionRow[]
   badgeUnread: readonly Worktree[]
   seenElsewhere: ReadonlySet<HostScopedWorktreeKey | string>
   hostOf: (worktree: Worktree) => ExecutionHostId

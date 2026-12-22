@@ -52,6 +52,7 @@ import { ProjectsCollapseAllButton } from '../controls/ProjectsCollapseAllButton
 import { useProjectsCollapseShortcut } from '../controls/use-projects-collapse-shortcut'
 import { useProjectsCollapseAllAnnouncement } from '../controls/use-projects-collapse-all-announcement'
 import { useToggleAllProjects } from './use-toggle-all-projects'
+import { usePublishHiddenUnreadPlacement } from './use-hidden-unread-placement'
 import {
   selectDetectedWorktreesByRepo,
   selectFolderWorkspaces
@@ -197,6 +198,7 @@ const WorktreeList = React.memo(function WorktreeList({
     hidePoppedOut: filterState.hidePoppedOutWorkspaces,
     projectWindowScope
   })
+  usePublishHiddenUnreadPlacement({ rows: markedSectionRows, repoMap, defaultHostId })
   const projectSectionCount = useMemo(
     () =>
       new Set([
