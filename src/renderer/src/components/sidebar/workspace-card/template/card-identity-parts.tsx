@@ -55,6 +55,7 @@ import type { WorkspaceAttachment } from '../../../../../../shared/worktree/type
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { observeOffscreenAnimation } from '@/lib/window-activity/offscreen-animation-pause'
+import { MergeQueueCardPosition } from '../../worktree-list/rows/merge-queue/MergeQueueCardPosition'
 import { handleShimmerAnimationStart } from '@/components/ui/shared-animation-clock'
 import { cardElement } from './card-template-compiler'
 
@@ -208,35 +209,42 @@ function CardTitlePrSlot({
   const titleIsUnstoredLiveReview =
     reviewItems !== null &&
     !isStoredLinkForReview(reviewItems[0], titleReview!, card.referenceDetails)
+  // Outside the hover wrapper so the badge's tooltip doesn't open the reference card.
+  const queuePosition = card.repo ? (
+    <MergeQueueCardPosition repoId={card.repo.id} review={titleReview!} reviewStale={reviewStale} />
+  ) : null
   return (
-    <WorktreeCardReferenceDetailsHover
-      card={card}
-      hasHoverDetails={hasHoverDetails}
-      review={titleReview}
-      reviewItem={reviewItems && !titleIsUnstoredLiveReview ? reviewItems[0] : null}
-      linkedItems={titleIsUnstoredLiveReview ? 'reviews' : false}
-    >
-      <span
-        {...staleProps}
-        data-worktree-title-pr-slot=""
-        className="inline-flex min-w-4 shrink-0 items-center justify-end"
-        onPointerDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
-        onAuxClick={(event) => event.stopPropagation()}
+    <>
+      {queuePosition}
+      <WorktreeCardReferenceDetailsHover
+        card={card}
+        hasHoverDetails={hasHoverDetails}
+        review={titleReview}
+        reviewItem={reviewItems && !titleIsUnstoredLiveReview ? reviewItems[0] : null}
+        linkedItems={titleIsUnstoredLiveReview ? 'reviews' : false}
       >
-        <MetadataActionIcon
-          label={label}
-          href={titleReview!.url}
-          workspaceId={card.worktree.id}
-          tooltip={false}
+        <span
+          {...staleProps}
+          data-worktree-title-pr-slot=""
+          className="inline-flex min-w-4 shrink-0 items-center justify-end"
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onAuxClick={(event) => event.stopPropagation()}
         >
-          <ReviewIcon
-            review={titleReview!}
-            className={cn('size-3.5 shrink-0', reviewStale && STALE_REVIEW_SHIMMER)}
-          />
-        </MetadataActionIcon>
-      </span>
-    </WorktreeCardReferenceDetailsHover>
+          <MetadataActionIcon
+            label={label}
+            href={titleReview!.url}
+            workspaceId={card.worktree.id}
+            tooltip={false}
+          >
+            <ReviewIcon
+              review={titleReview!}
+              className={cn('size-3.5 shrink-0', reviewStale && STALE_REVIEW_SHIMMER)}
+            />
+          </MetadataActionIcon>
+        </span>
+      </WorktreeCardReferenceDetailsHover>
+    </>
   )
 }
 

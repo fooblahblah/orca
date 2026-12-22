@@ -23,7 +23,11 @@
       "unmergeable": "Cannot merge",
       "waiting": "Waiting"
     },
-    "title": "{{repo}} merge queue ({{count}})"
+    "title": "{{repo}} merge queue ({{count}})",
+    "cardPosition": {
+      "tooltip": "Merge queue: #{{position}} of {{total}}",
+      "label": "#{{position}}"
+    }
   },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
