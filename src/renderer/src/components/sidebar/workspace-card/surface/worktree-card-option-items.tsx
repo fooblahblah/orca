@@ -19,6 +19,7 @@ import {
   PROPERTY_OPTIONS
 } from '../../worktree-list/controls/sidebar-workspace-option-items'
 import { useTranslate } from '@/i18n/use-translate'
+import { MergeQueueCardPositionMenuItem } from '../../worktree-list/rows/merge-queue/MergeQueueCardPositionMenuItem'
 
 type CardMenuItemProps = {
   preserveWorkspaceBoardOpen: boolean
@@ -144,6 +145,7 @@ export function WorktreeCardPropertiesMenuItem({
             {opt.label}
           </DropdownMenuCheckboxItem>
         ))}
+        <MergeQueueCardPositionMenuItem />
         <AgentModelProperty />
         <DropdownMenuSeparator />
         <DropdownMenuLabel>

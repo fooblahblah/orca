@@ -58,6 +58,8 @@ export type WorktreeCardMetaBadgesRootProps = WorktreeCardMetaBadgesProps &
       badge: React.ReactElement<React.HTMLAttributes<HTMLElement>>,
       item: WorkspaceAttachment | null
     ) => React.ReactNode
+    /** Drawn right before the review icon, e.g. its merge queue position. */
+    reviewPrefix?: React.ReactNode
     /** Wraps a task reference stack (e.g. multiple Linear/Jira/GitHub issues) in its details hover. */
     wrapTaskStack?: (
       badge: React.ReactElement<React.HTMLAttributes<HTMLElement>>

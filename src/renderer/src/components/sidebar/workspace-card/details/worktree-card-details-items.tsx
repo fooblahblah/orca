@@ -12,6 +12,7 @@ import { getWorkspaceAttachmentKey } from '../../../../../../shared/workspace-at
 import { WorktreeCardLineActivity } from './worktree-card-line-activity'
 import { useWorktreeCardDetailsHoverControl } from './worktree-card-details-hover-state'
 import { createIndicatorHoverHandlers } from '../identity/worktree-card-header-items'
+import { renderClassicCardQueuePosition } from '../../worktree-list/rows/merge-queue/classic-card-queue-position'
 
 const EMPTY_ATTACHMENTS: readonly WorkspaceAttachment[] = []
 
@@ -85,6 +86,7 @@ export function renderWorktreeCardIndicators(
           automationProvenance={card.metaAutomationProvenance}
           cliProvenance={card.metaCliProvenance}
           bot={card.metaBot}
+          reviewPrefix={renderClassicCardQueuePosition(card)}
           className="ml-0 pr-0"
           wrapLinear={
             newCardStyleV2

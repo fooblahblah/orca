@@ -60,6 +60,7 @@ export const WorktreeCardMetaBadges = React.forwardRef<
     bot,
     wrapLinear,
     wrapTaskStack,
+    reviewPrefix,
     className,
     ...props
   },
@@ -244,6 +245,7 @@ export const WorktreeCardMetaBadges = React.forwardRef<
           ) : (
             <WorktreeReferenceStack items={linearItems} details={referenceDetails} />
           )}
+          {reviewItems.length > 0 && reviewPrefix}
           <WorktreeReferenceStack items={reviewItems} details={referenceDetails} />
         </span>
       ) : linearBadge && wrapLinear ? (
@@ -251,6 +253,7 @@ export const WorktreeCardMetaBadges = React.forwardRef<
       ) : (
         linearBadge
       )}
+      {!reviewItems.length && review && reviewPrefix}
       {!reviewItems.length && review && (
         <MetaIconBadge
           label={t(
