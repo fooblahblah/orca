@@ -61,9 +61,18 @@ export function countUnreadWorktreesInBucket(
   worktrees: readonly Worktree[],
   sources: WorktreeCountSources
 ): BucketUnread {
+  const listed = listUnreadWorktreesInBucket(worktrees, sources)
+  return { count: listed.worktrees.length, ownedElsewhere: listed.ownedElsewhere }
+}
+
+/** The rows `countUnreadWorktreesInBucket` counts, one per host identity. */
+export function listUnreadWorktreesInBucket(
+  worktrees: readonly Worktree[],
+  sources: WorktreeCountSources
+): { worktrees: Worktree[]; ownedElsewhere: readonly Worktree[] } {
   const pairings = sources.hiddenOtherDevicePairings
   // Why host-keyed: the sidebar shows same-id copies on two hosts as two rows; ids embed the repo, so buckets never share one.
-  const unreadWorktrees = new Set<string>()
+  const unreadWorktrees = new Map<string, Worktree>()
   let ownedElsewhere: Worktree[] | null = null
   for (const worktree of worktrees) {
     if (!worktree.isUnread || !isListedOnVisibleHost(worktree, sources)) {
@@ -72,10 +81,16 @@ export function countUnreadWorktreesInBucket(
     if (pairings && isWorkspaceOwnedBySomeoneElse(worktree, pairings)) {
       ;(ownedElsewhere ??= []).push(worktree)
     } else {
-      unreadWorktrees.add(getWorktreeHostIdentity(worktree))
+      const identity = getWorktreeHostIdentity(worktree)
+      if (!unreadWorktrees.has(identity)) {
+        unreadWorktrees.set(identity, worktree)
+      }
     }
   }
-  return { count: unreadWorktrees.size, ownedElsewhere: ownedElsewhere ?? NOT_OWNED_ELSEWHERE }
+  return {
+    worktrees: [...unreadWorktrees.values()],
+    ownedElsewhere: ownedElsewhere ?? NOT_OWNED_ELSEWHERE
+  }
 }
 
 /** Of the rows hidden as another device's, those the sidebar keeps as the lineage parent of a row it shows. */
@@ -85,6 +100,16 @@ export function countUnreadParentsKeptByChildren(
   sources: WorktreeCountSources,
   shownCache?: Map<string, boolean>
 ): number {
+  return listUnreadParentsKeptByChildren(ownedElsewhere, childrenByParent, sources, shownCache)
+    .length
+}
+
+function listUnreadParentsKeptByChildren(
+  ownedElsewhere: readonly Worktree[],
+  childrenByParent: ReadonlyMap<string, readonly Worktree[]>,
+  sources: WorktreeCountSources,
+  shownCache?: Map<string, boolean>
+): Worktree[] {
   const pairings = sources.hiddenOtherDevicePairings
   const shown = shownCache ?? new Map<string, boolean>()
   const markStackShown = (
@@ -143,14 +168,32 @@ export function countUnreadParentsKeptByChildren(
     }
     return false
   }
-  const kept = new Set<string>()
+  const kept = new Map<string, Worktree>()
   for (const row of ownedElsewhere) {
     const identity = getWorktreeHostIdentity(row)
-    if (hasShownChild(identity)) {
-      kept.add(identity)
+    if (!kept.has(identity) && hasShownChild(identity)) {
+      kept.set(identity, row)
     }
   }
-  return kept.size
+  return [...kept.values()]
+}
+
+/** Every worktree the dock badge counts, deduped by host identity; folder workspaces excluded. */
+export function collectUnreadBadgeWorktrees(
+  worktreeBuckets: Readonly<Record<string, readonly Worktree[]>>,
+  sources: WorktreeCountSources,
+  childrenByParent: ReadonlyMap<string, readonly Worktree[]>
+): Worktree[] {
+  const unread: Worktree[] = []
+  const ownedElsewhere: Worktree[] = []
+  for (const bucket of Object.values(worktreeBuckets)) {
+    const listed = listUnreadWorktreesInBucket(bucket, sources)
+    unread.push(...listed.worktrees)
+    ownedElsewhere.push(...listed.ownedElsewhere)
+  }
+  return ownedElsewhere.length === 0
+    ? unread
+    : unread.concat(listUnreadParentsKeptByChildren(ownedElsewhere, childrenByParent, sources))
 }
 
 /** Unread folder workspaces through the same membership steps the sidebar runs before building rows. */
