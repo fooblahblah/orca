@@ -118,6 +118,37 @@ export function useSidebarRevealRequests(args: {
     revealWorkspaceFilters
   ])
 
+  const pendingRevealWorktree = useAppStoreKey('pendingRevealWorktree')
+  // An explicit open of a filtered-out workspace lifts its filters, as a sidebar-row reveal does.
+  useEffect(() => {
+    if (!pendingRevealWorktree?.liftFilters) {
+      return
+    }
+    const target = getKnownSidebarWorktreeById(
+      pendingRevealWorktree.worktreeId,
+      worktreeMap,
+      folderWorkspaces,
+      worktrees,
+      pendingRevealWorktree.executionHostId ?? null
+    )
+    if (
+      target &&
+      (hasFilters || isHiddenByBotFilter(target)) &&
+      !workspacePassesFilters(target, visibleWorktrees, visibleFolderWorkspaces)
+    ) {
+      revealWorkspaceFilters(target)
+    }
+  }, [
+    pendingRevealWorktree,
+    hasFilters,
+    worktreeMap,
+    folderWorkspaces,
+    worktrees,
+    visibleWorktrees,
+    visibleFolderWorkspaces,
+    revealWorkspaceFilters
+  ])
+
   const handleRevealCurrentWorkspaceRequest = useCallback(
     async (event: Event) => {
       const detail =

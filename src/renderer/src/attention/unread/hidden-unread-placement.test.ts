@@ -1,17 +1,21 @@
 import { expect, it } from 'vitest'
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
+import { createTestStore } from '@/store/testing/app-store-test-fixture'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import type { GroupHeaderRow, Row, WorktreeRow } from '../../../../shared/sidebar-list/row-types'
+import type {
+  FolderWorkspaceRow,
+  GroupHeaderRow,
+  Row,
+  WorktreeRow
+} from '../../../../shared/sidebar-list/row-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { getProjectGroupHeaderKey } from '../../../../shared/sidebar-list/sections/group-keys'
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
-import {
-  collectUnreadBadgeWorktrees,
-  countUnreadParentsKeptByChildren,
-  countUnreadWorktreesInBucket
-} from './unread-badge-count'
-import { placeHiddenUnread } from './hidden-unread-placement'
+import { countUnreadWorktreesInBucket } from './unread-badge-count'
+import { createUnreadBadgeWorktreesSelector } from './unread-badge-worktrees-selector'
+import { hiddenUnreadHeaderKey, placeHiddenUnread } from './hidden-unread-placement'
 
 const repo = (id: string, projectGroupId: string | null = null): Repo => ({
   id,
@@ -22,7 +26,8 @@ const repo = (id: string, projectGroupId: string | null = null): Repo => ({
   projectGroupId
 })
 
-const header = (key: string, r: Repo, hostId?: ExecutionHostId): GroupHeaderRow => ({
+// Host-section copies of one header share its key and differ only by hostId, as the list builds them.
+const header = (key: string, r: Repo | undefined, hostId?: ExecutionHostId): GroupHeaderRow => ({
   type: 'header',
   key,
   count: 0,
@@ -48,7 +53,17 @@ const wt = (repoId: string, name: string, extra: Partial<Worktree> = {}): Worktr
   makeWorktree({ id: `${repoId}::/w/${name}`, repoId, isUnread: true, ...extra })
 
 it('every badge-counted unread is either drawn, seen elsewhere, or placed exactly once', () => {
-  const repos = [repo('A'), repo('B'), repo('C'), repo('D'), repo('E', 'G'), repo('F'), repo('H')]
+  const repos = [
+    repo('A'),
+    repo('B'),
+    repo('C'),
+    repo('D'),
+    repo('E', 'G'),
+    repo('F'),
+    repo('H'),
+    repo('K', 'Q'),
+    repo('M', 'FG')
+  ]
   const repoMap = new Map(repos.map((r) => [r.id, r]))
   const a1 = wt('A', 'a1', { lastActivityAt: 5 })
   const a0 = wt('A', 'a0', { lastActivityAt: 1 })
@@ -61,6 +76,8 @@ it('every badge-counted unread is either drawn, seen elsewhere, or placed exactl
   const f1 = wt('F', 'f1')
   const hLocal = wt('H', 'h1', { isUnread: false, hostId: 'local' })
   const hRemote = wt('H', 'h1', { hostId: 'ssh:x' })
+  const kRemote = wt('K', 'k1', { hostId: 'ssh:x' })
+  const m1 = wt('M', 'm1')
   const buckets = {
     A: [a1, a0],
     B: [b1, b2],
@@ -68,28 +85,58 @@ it('every badge-counted unread is either drawn, seen elsewhere, or placed exactl
     D: [d1],
     E: [e1],
     F: [f1],
-    H: [hLocal, hRemote]
+    H: [hLocal, hRemote],
+    K: [kRemote],
+    M: [m1]
   }
-  const sources = {
-    repoMap,
-    visibleHostIds: null,
-    defaultHostId: 'local' as const,
-    hiddenOtherDevicePairings: null
+  const folder = makeFolderWorkspace({ id: 'folder-1', projectGroupId: 'FG' })
+  const folderRow: FolderWorkspaceRow = {
+    type: 'folder-workspace',
+    key: 'folder:folder-1',
+    folderWorkspace: folder,
+    projectGroup: {
+      id: 'FG',
+      name: 'FG',
+      parentPath: '/r',
+      parentGroupId: null,
+      createdFrom: 'folder-scan',
+      tabOrder: 0,
+      isCollapsed: false,
+      color: null,
+      createdAt: 1,
+      updatedAt: 1
+    },
+    depth: 0,
+    groupDepth: 0,
+    lineageCollapsed: true,
+    lineageDescendantIdentities: [getWorktreeHostIdentity(m1)]
   }
   const rows: Row[] = [
-    header('repo:A', repoMap.get('A')!),
-    header('repo:B', repoMap.get('B')!),
+    header('project:repo:A', repoMap.get('A')),
+    header('project:repo:B', repoMap.get('B')),
     item(b2),
-    header('repo:C', repoMap.get('C')!),
+    header('project:repo:C', repoMap.get('C')),
     item(c1, {
       lineageCollapsed: true,
       lineageDescendantIdentities: [getWorktreeHostIdentity(c2)]
     }),
-    { ...header(getProjectGroupHeaderKey('G'), repoMap.get('E')!), repo: undefined },
-    header('repo:H', repoMap.get('H')!, 'local'),
-    header('repo:H:host:ssh:x', repoMap.get('H')!, 'ssh:x')
+    header(getProjectGroupHeaderKey('G'), undefined),
+    header('project:repo:H', repoMap.get('H'), 'local'),
+    header('project:repo:H', repoMap.get('H'), 'ssh:x'),
+    header(getProjectGroupHeaderKey('Q'), undefined, 'local'),
+    header(getProjectGroupHeaderKey('Q'), undefined, 'ssh:x'),
+    header(getProjectGroupHeaderKey('FG'), undefined),
+    folderRow
   ]
-  const badgeUnread = collectUnreadBadgeWorktrees(buckets, sources, new Map())
+  const state = {
+    ...createTestStore().getState(),
+    repos,
+    worktreesByRepo: buckets,
+    workspaceHostScope: 'all' as const,
+    visibleWorkspaceHostIds: null,
+    hideWorkspacesFromOtherDevices: false
+  }
+  const badgeUnread = createUnreadBadgeWorktreesSelector()(state, 'local')
   const placement = placeHiddenUnread({
     rows,
     badgeUnread,
@@ -97,25 +144,36 @@ it('every badge-counted unread is either drawn, seen elsewhere, or placed exactl
     hostOf: (worktree) => worktree.hostId ?? 'local',
     repoOf: (worktree) => repoMap.get(worktree.repoId)
   })
+  const at = (key: string, hostId?: ExecutionHostId) =>
+    placement.byHeaderKey.get(hiddenUnreadHeaderKey(key, hostId))
 
-  expect(placement.byHeaderKey.get('repo:A')).toEqual([a0, a1])
-  expect(placement.byHeaderKey.get('repo:B')).toEqual([b1])
-  expect(placement.byHeaderKey.has('repo:C')).toBe(false)
-  expect(placement.byHeaderKey.get(getProjectGroupHeaderKey('G'))).toEqual([e1])
-  expect(placement.byHeaderKey.has('repo:H')).toBe(false)
-  expect(placement.byHeaderKey.get('repo:H:host:ssh:x')).toEqual([hRemote])
+  expect(at('project:repo:A')).toEqual([a0, a1])
+  expect(at('project:repo:B')).toEqual([b1])
+  expect(at('project:repo:C')).toBeUndefined()
+  expect(at(getProjectGroupHeaderKey('G'))).toEqual([e1])
+  expect(at('project:repo:H', 'local')).toBeUndefined()
+  expect(at('project:repo:H', 'ssh:x')).toEqual([hRemote])
+  expect(at(getProjectGroupHeaderKey('Q'), 'local')).toBeUndefined()
+  expect(at(getProjectGroupHeaderKey('Q'), 'ssh:x')).toEqual([kRemote])
+  expect(at(getProjectGroupHeaderKey('FG'))).toBeUndefined()
   expect(placement.unplaced).toEqual([f1])
 
   const placed = [...placement.byHeaderKey.values()].flat().concat(placement.unplaced)
   const placedIds = placed.map(getWorktreeHostIdentity)
   expect(new Set(placedIds).size).toBe(placedIds.length)
-  const drawnOrSeen = [b2, c2, d1]
+  const drawnOrSeen = [b2, c2, d1, m1]
   expect(drawnOrSeen.length + placed.length).toBe(badgeUnread.length)
   const badgeCount = Object.values(buckets).reduce(
-    (sum, bucket) => sum + countUnreadWorktreesInBucket(bucket, sources).count,
+    (sum, bucket) =>
+      sum +
+      countUnreadWorktreesInBucket(bucket, {
+        ...state,
+        repoMap,
+        visibleHostIds: null,
+        defaultHostId: 'local',
+        hiddenOtherDevicePairings: null
+      }).count,
     0
   )
-  expect(badgeUnread.length).toBe(
-    badgeCount + countUnreadParentsKeptByChildren([], new Map(), sources)
-  )
+  expect(badgeUnread.length).toBe(badgeCount)
 })

@@ -1,8 +1,13 @@
 import React from 'react'
+import { hiddenUnreadHeaderKey } from '@/attention/unread/hidden-unread-placement'
 import { useHiddenUnreadForHeader } from '@/attention/unread/hidden-unread-store'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
+import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../../../shared/sidebar-list/sections/group-keys'
+import type { ExecutionHostId } from '../../../../../../../shared/execution-host/execution-host'
 import type { Worktree } from '../../../../../../../shared/worktree/types'
 
 const MAX_LISTED = 8
@@ -29,10 +34,18 @@ export function ProjectUnreadChip({
   )
   const open = (event: React.MouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation()
-    activateAndRevealWorktree(first.id, {
-      ...(first.hostId ? { executionHostId: first.hostId } : {}),
-      showWorkspaceList: true,
-      sidebarRevealBehavior: 'smooth'
+    const hostId = first.hostId
+    // Same activation as a row click (records the switch, wakes a suspended VM); the reveal follows.
+    void activateWorktreeFromSidebar(first.id, hostId)
+    // An explicit open unfolds Projects; ordinary reveals wait for the user to unfold it.
+    if (useAppStore.getState().collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)) {
+      appStoreActions.toggleCollapsedGroup(PROJECTS_SECTION_GROUP_KEY)
+    }
+    appStoreActions.revealWorktreeInSidebar(first.id, {
+      ...(hostId ? { executionHostId: hostId } : {}),
+      behavior: 'smooth',
+      highlight: true,
+      liftFilters: true
     })
   }
   return (
@@ -78,9 +91,15 @@ export function ProjectUnreadChip({
 
 /** Header slot: reads only this header's entries, so other rows do not rerender on unread flips. */
 export function ProjectUnreadHeaderChip({
-  headerKey
+  headerKey,
+  hostId
 }: {
   headerKey: string
+  hostId?: ExecutionHostId
 }): React.JSX.Element | null {
-  return <ProjectUnreadChip entries={useHiddenUnreadForHeader(headerKey)} />
+  return (
+    <ProjectUnreadChip
+      entries={useHiddenUnreadForHeader(hiddenUnreadHeaderKey(headerKey, hostId))}
+    />
+  )
 }

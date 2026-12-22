@@ -40,6 +40,8 @@ export type PendingSidebarWorktreeReveal = {
   behavior: 'auto' | 'smooth'
   highlight?: boolean
   beginRename?: boolean
+  /** Lift the sidebar filters that hide the target, as a sidebar-row reveal does. */
+  liftFilters?: boolean
 }
 
 export type PendingSidebarRowReveal = {
@@ -288,6 +290,7 @@ export type UISliceCore = {
       highlight?: boolean
       beginRename?: boolean
       executionHostId?: ExecutionHostId
+      liftFilters?: boolean
     }
   ) => void
   revealSidebarRow: (

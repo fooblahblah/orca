@@ -13,6 +13,10 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
+import {
+  scopeWorktreesForProjectWindow,
+  type ProjectWindowScope
+} from '../../../../../../shared/sidebar-list/project-window-scope'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 
 const NO_ROWS: readonly HostSectionRow[] = []
@@ -23,8 +27,9 @@ export function usePublishHiddenUnreadPlacement(args: {
   repoMap: ReadonlyMap<string, Repo>
   defaultHostId: ExecutionHostId
   visible: boolean
+  projectWindowScope: ProjectWindowScope | undefined
 }): void {
-  const { rows, repoMap, defaultHostId, visible } = args
+  const { rows, repoMap, defaultHostId, visible, projectWindowScope } = args
   const selectBadgeWorktrees = useMemo(() => createUnreadBadgeWorktreesSelector(), [])
   const selectForHost = useCallback(
     (state: UnreadBadgeWorktreeInputs) => selectBadgeWorktrees(state, defaultHostId),
@@ -32,18 +37,31 @@ export function usePublishHiddenUnreadPlacement(args: {
   )
   const badgeUnread = useAppStoreFields(UNREAD_BADGE_WORKTREE_FIELDS, selectForHost)
   const botHidden = useBotHiddenWorktreeIdentities()
+  // A popped-out window surfaces only its own scope; the main window shows everything else.
+  const scopedUnread = useMemo(
+    () =>
+      projectWindowScope
+        ? scopeWorktreesForProjectWindow({
+            scope: projectWindowScope,
+            allWorktrees: badgeUnread,
+            repoOf: (worktree) => repoMap.get(worktree.repoId),
+            defaultHostId
+          }).scopedWorktrees
+        : badgeUnread,
+    [projectWindowScope, badgeUnread, repoMap, defaultHostId]
+  )
   const placement = useMemo(
     () =>
       placeHiddenUnread({
         // A folded list stays mounted but draws nothing, so its whole total goes to the Projects header.
         rows: visible ? rows : NO_ROWS,
-        badgeUnread,
+        badgeUnread: scopedUnread,
         seenElsewhere: botHidden,
         hostOf: (worktree) =>
           getWorktreeExecutionHostId(worktree, repoMap.get(worktree.repoId), defaultHostId),
         repoOf: (worktree) => repoMap.get(worktree.repoId)
       }),
-    [visible, rows, badgeUnread, botHidden, repoMap, defaultHostId]
+    [visible, rows, scopedUnread, botHidden, repoMap, defaultHostId]
   )
   useEffect(() => publishHiddenUnread(placement), [placement])
   useEffect(() => () => publishHiddenUnread(null), [])

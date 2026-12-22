@@ -24,10 +24,11 @@ function seenIdentities(
 ): Set<string> {
   const seen = new Set<string>(seenElsewhere)
   for (const row of rows) {
-    if (row.type !== 'item') {
+    if (row.type === 'item') {
+      seen.add(getWorktreeHostIdentity(row.worktree))
+    } else if (row.type !== 'folder-workspace') {
       continue
     }
-    seen.add(getWorktreeHostIdentity(row.worktree))
     // A collapsed lineage rolls its children's unread into the drawn parent's dot.
     if (row.lineageCollapsed && row.lineageDescendantIdentities) {
       for (const identity of lineageIdentities(row.lineageDescendantIdentities)) {
@@ -55,36 +56,39 @@ export function placeHiddenUnread(args: {
     return NO_HIDDEN_UNREAD
   }
   const projectHeaders = new Map<string, GroupHeaderRow[]>()
-  const headerKeys = new Set<string>()
+  const groupHeaders = new Map<string, GroupHeaderRow[]>()
   for (const row of args.rows) {
     if (row.type !== 'header') {
       continue
     }
-    headerKeys.add(row.key)
-    if (row.repo) {
-      const list = projectHeaders.get(row.repo.id)
-      if (list) {
-        list.push(row)
-      } else {
-        projectHeaders.set(row.repo.id, [row])
-      }
+    const index = row.repo ? projectHeaders : groupHeaders
+    const indexKey = row.repo ? row.repo.id : row.key
+    const list = index.get(indexKey)
+    if (list) {
+      list.push(row)
+    } else {
+      index.set(indexKey, [row])
     }
   }
   const byHeaderKey = new Map<string, Worktree[]>()
   const unplaced: Worktree[] = []
   for (const worktree of hidden) {
     const hostId = args.hostOf(worktree)
-    const projectHeader = projectHeaders
-      .get(worktree.repoId)
-      ?.find((row) => row.hostId === undefined || row.hostId === hostId)
+    const onHost = (row: GroupHeaderRow): boolean => row.hostId === hostId
+    const projectCopies = projectHeaders.get(worktree.repoId)
     const groupId = args.repoOf(worktree)?.projectGroupId
-    const groupKey = groupId ? getProjectGroupHeaderKey(groupId) : null
-    const key =
-      projectHeader?.key ?? (groupKey !== null && headerKeys.has(groupKey) ? groupKey : null)
-    if (key === null) {
+    const groupCopies = groupId ? groupHeaders.get(getProjectGroupHeaderKey(groupId)) : undefined
+    // Host-section copies share a key; the count belongs on the copy for the worktree's host.
+    const target =
+      projectCopies?.find(onHost) ??
+      projectCopies?.find((row) => row.hostId === undefined) ??
+      groupCopies?.find(onHost) ??
+      groupCopies?.[0]
+    if (!target) {
       unplaced.push(worktree)
       continue
     }
+    const key = hiddenUnreadHeaderKey(target.key, target.hostId)
     const list = byHeaderKey.get(key)
     if (list) {
       list.push(worktree)
@@ -98,4 +102,9 @@ export function placeHiddenUnread(args: {
   }
   unplaced.sort(byOldest)
   return { byHeaderKey, unplaced }
+}
+
+/** One drawn header occurrence: host-section copies of a header share `key`. */
+export function hiddenUnreadHeaderKey(key: string, hostId?: ExecutionHostId): string {
+  return hostId ? `${key}\u0000${hostId}` : key
 }

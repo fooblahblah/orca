@@ -198,7 +198,13 @@ const WorktreeList = React.memo(function WorktreeList({
     hidePoppedOut: filterState.hidePoppedOutWorkspaces,
     projectWindowScope
   })
-  usePublishHiddenUnreadPlacement({ rows: markedSectionRows, repoMap, defaultHostId, visible })
+  usePublishHiddenUnreadPlacement({
+    rows: markedSectionRows,
+    repoMap,
+    defaultHostId,
+    visible,
+    projectWindowScope
+  })
   const projectSectionCount = useMemo(
     () =>
       new Set([

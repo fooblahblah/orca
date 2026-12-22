@@ -364,7 +364,7 @@ export function renderWorktreeSectionHeaderRow(
                   {isRepoHeader ? (
                     <RepoScanUnavailableIndicator repo={row.repo!} headerHostId={row.hostId} />
                   ) : null}
-                  <ProjectUnreadHeaderChip headerKey={row.key} />
+                  <ProjectUnreadHeaderChip headerKey={row.key} hostId={row.hostId} />
                 </div>
               </div>
             </div>
