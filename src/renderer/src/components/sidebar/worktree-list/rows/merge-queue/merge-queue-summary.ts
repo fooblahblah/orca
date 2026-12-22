@@ -1,4 +1,7 @@
-import type { HostedMergeQueueReadResult } from '../../../../../../../shared/source-control/merge-queue/hosted-merge-queue-types'
+import type {
+  HostedMergeQueueEntryState,
+  HostedMergeQueueReadResult
+} from '../../../../../../../shared/source-control/merge-queue/hosted-merge-queue-types'
 import type { Translate } from '@/i18n/use-translate'
 
 export type MergeQueueSummary = {
@@ -55,4 +58,48 @@ export function formatMergeQueueEta(seconds: number | null, t: Translate): strin
     hours: Math.floor(minutes / 60),
     minutes: minutes % 60
   })
+}
+
+export function mergeQueueStateLabel(state: HostedMergeQueueEntryState, t: Translate): string {
+  switch (state) {
+    case 'running':
+      return t('mergeQueue.state.running', 'Running checks')
+    case 'mergeable':
+      return t('mergeQueue.state.mergeable', 'Ready to merge')
+    case 'unmergeable':
+      return t('mergeQueue.state.unmergeable', 'Cannot merge')
+    case 'locked':
+      return t('mergeQueue.state.locked', 'Locked')
+    case 'waiting':
+      return t('mergeQueue.state.waiting', 'Waiting')
+  }
+}
+
+export type CardMergeQueuePosition = {
+  position: number
+  total: number
+  state: HostedMergeQueueEntryState
+  etaSeconds: number | null
+  stale: boolean
+}
+
+/** The queue is GitHub-only, so another provider's review with the same number never matches. */
+export function findCardMergeQueuePosition(
+  result: HostedMergeQueueReadResult | undefined,
+  review: { provider: string; number: number } | null | undefined
+): CardMergeQueuePosition | null {
+  if (result?.status !== 'ok' || review?.provider !== 'github') {
+    return null
+  }
+  const { snapshot } = result
+  const entry = snapshot.entries.find((candidate) => candidate.prNumber === review.number)
+  return entry
+    ? {
+        position: entry.position,
+        total: snapshot.totalCount,
+        state: entry.state,
+        etaSeconds: entry.etaSeconds,
+        stale: snapshot.stale
+      }
+    : null
 }

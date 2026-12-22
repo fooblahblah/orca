@@ -32,6 +32,13 @@ export function MergeQueueChip({
   const summary = summarizeMergeQueue(result)
   const hidden = summary.tone === 'hidden' || result?.status !== 'ok'
 
+  // Why: cards on any host copy of this project read the queue stored under the picked copy.
+  useEffect(() => {
+    useMergeQueueStore
+      .getState()
+      .linkRepos(repo.id, [headerRepo.id, ...Array.from(hostRepos?.values() ?? [], (r) => r.id)])
+  }, [repo.id, headerRepo.id, hostRepos])
+
   // Why: Radix never reports a close when the chip hides or unmounts, which would pin the fast poll.
   useEffect(() => {
     if (hidden && open) {

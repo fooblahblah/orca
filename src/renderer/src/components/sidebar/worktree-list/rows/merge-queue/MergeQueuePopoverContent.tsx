@@ -3,33 +3,17 @@ import { ChevronRight, CircleCheck, CircleX, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useMergeQueueStore } from '@/store/merge-queue/merge-queue-store'
 import type { Repo } from '../../../../../../../shared/repository/repo-types'
 import type {
   HostedMergeQueueDeparture,
   HostedMergeQueueEntry,
-  HostedMergeQueueEntryState,
   HostedMergeQueueSnapshot
 } from '../../../../../../../shared/source-control/merge-queue/hosted-merge-queue-types'
-import { formatMergeQueueEta } from './merge-queue-summary'
+import { formatMergeQueueEta, mergeQueueStateLabel } from './merge-queue-summary'
 import { MergeQueueEntryJobs } from './MergeQueueEntryJobs'
-
-function stateLabel(state: HostedMergeQueueEntryState, t: Translate): string {
-  switch (state) {
-    case 'running':
-      return t('mergeQueue.state.running', 'Running checks')
-    case 'mergeable':
-      return t('mergeQueue.state.mergeable', 'Ready to merge')
-    case 'unmergeable':
-      return t('mergeQueue.state.unmergeable', 'Cannot merge')
-    case 'locked':
-      return t('mergeQueue.state.locked', 'Locked')
-    case 'waiting':
-      return t('mergeQueue.state.waiting', 'Waiting')
-  }
-}
 
 function EntryRow({
   repo,
@@ -66,7 +50,7 @@ function EntryRow({
               entry.state === 'unmergeable' ? 'text-destructive' : 'text-muted-foreground'
             )}
           >
-            {stateLabel(entry.state, t)}
+            {mergeQueueStateLabel(entry.state, t)}
           </span>
           {eta && <span className="shrink-0 text-muted-foreground tabular-nums">{eta}</span>}
         </button>
