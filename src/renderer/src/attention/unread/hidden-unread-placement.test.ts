@@ -13,8 +13,14 @@ import {
 } from './unread-badge-count'
 import { placeHiddenUnread } from './hidden-unread-placement'
 
-const repo = (id: string, projectGroupId: string | null = null): Repo =>
-  ({ id, path: `/r/${id}`, displayName: id, projectGroupId }) as Repo
+const repo = (id: string, projectGroupId: string | null = null): Repo => ({
+  id,
+  path: `/r/${id}`,
+  displayName: id,
+  badgeColor: '#6366f1',
+  addedAt: 0,
+  projectGroupId
+})
 
 const header = (key: string, r: Repo, hostId?: ExecutionHostId): GroupHeaderRow => ({
   type: 'header',

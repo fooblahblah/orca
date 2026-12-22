@@ -2,39 +2,51 @@ import type { PairedDeviceIds } from '@/store/slices/runtime-status/paired-devic
 import { getVisibleWorkspaceHostIdSet } from '@/components/sidebar/worktree-list/listing/visible-worktree-host-scope'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import type { AppState } from '@/store/types'
-import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
-import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { listUnreadParentsKeptByChildren, listUnreadWorktreesInBucket } from './unread-badge-count'
-import { sameHostScope, samePairings } from './unread-badge-count-selector'
-import { isLineageMetadataInvalidated } from './unread-badge-lineage-invalidation'
+import { listUnreadWorktreesInBucket } from './unread-badge-count'
+import { samePairings } from './unread-badge-count-selector'
+
+export const UNREAD_BADGE_WORKTREE_FIELDS = [
+  'worktreesByRepo',
+  'repos',
+  'workspaceHostScope',
+  'visibleWorkspaceHostIds',
+  'hideWorkspacesFromOtherDevices',
+  'pairedDeviceIdByEnvironmentId'
+] as const
+
+export type UnreadBadgeWorktreeInputs = Pick<
+  AppState,
+  (typeof UNREAD_BADGE_WORKTREE_FIELDS)[number]
+>
 
 const NO_UNREAD: readonly Worktree[] = []
 
-type BucketList = {
-  bucket: readonly Worktree[]
-} & ReturnType<typeof listUnreadWorktreesInBucket>
+type BucketList = { bucket: readonly Worktree[] } & ReturnType<typeof listUnreadWorktreesInBucket>
 
 function sameList(previous: readonly Worktree[], next: readonly Worktree[]): boolean {
   return previous.length === next.length && next.every((worktree, i) => previous[i] === worktree)
 }
 
-/** The worktrees the dock badge counts (folder rows aside), stable while that set is unchanged. */
-export function createUnreadBadgeWorktreesSelector(): (state: AppState) => readonly Worktree[] {
-  let previousState: AppState | undefined
+/**
+ * Unread worktree rows the dock badge counts, stable while that set is unchanged. Leaves out folder
+ * rows and other devices' parents kept above a shown child: the sidebar draws those as rows.
+ */
+export function createUnreadBadgeWorktreesSelector(): (
+  state: UnreadBadgeWorktreeInputs,
+  defaultHostId: ExecutionHostId
+) => readonly Worktree[] {
+  let previous: { state: UnreadBadgeWorktreeInputs; defaultHostId: ExecutionHostId } | undefined
   let pairingSlot: PairedDeviceIds | null = null
   let pairings: ReadonlyMap<string, string> | null = null
   const listsByRepo = new Map<string, BucketList>()
-  let hasOwnedElsewhere = false
   let result = NO_UNREAD
 
-  return (state) => {
-    const previous = previousState
-    previousState = state
+  return (state, defaultHostId) => {
+    const prior = previous
+    previous = { state, defaultHostId }
     const statePairingSlot = state.hideWorkspacesFromOtherDevices
       ? state.pairedDeviceIdByEnvironmentId
       : null
@@ -46,27 +58,14 @@ export function createUnreadBadgeWorktreesSelector(): (state: AppState) => reado
       pairings = next
     }
     const scopeStale =
-      previous === undefined ||
+      prior === undefined ||
       pairingsChanged ||
-      !sameHostScope(previous, state) ||
-      previous.repos !== state.repos
+      prior.defaultHostId !== defaultHostId ||
+      prior.state.workspaceHostScope !== state.workspaceHostScope ||
+      prior.state.visibleWorkspaceHostIds !== state.visibleWorkspaceHostIds ||
+      prior.state.repos !== state.repos
     const buckets = selectWorktreesByRepo(state)
-    // Kept parents depend on lineage shape, which can change without touching the buckets.
-    const lineageStale =
-      hasOwnedElsewhere &&
-      previous !== undefined &&
-      isLineageMetadataInvalidated(
-        previous,
-        state,
-        selectFolderWorkspaces(previous),
-        selectFolderWorkspaces(state)
-      )
-    if (
-      !scopeStale &&
-      !lineageStale &&
-      previous !== undefined &&
-      selectWorktreesByRepo(previous) === buckets
-    ) {
+    if (!scopeStale && selectWorktreesByRepo(prior.state) === buckets) {
       return result
     }
     if (scopeStale) {
@@ -75,11 +74,10 @@ export function createUnreadBadgeWorktreesSelector(): (state: AppState) => reado
     const scope = {
       repoMap: getIndexedRepoMap(state.repos),
       visibleHostIds: getVisibleWorkspaceHostIdSet(state),
-      defaultHostId: getSettingsFocusedExecutionHostId(state.settings),
+      defaultHostId,
       hiddenOtherDevicePairings: pairings
     }
     const unread: Worktree[] = []
-    const ownedElsewhere: Worktree[] = []
     for (const repoId in buckets) {
       const bucket = Object.hasOwn(buckets, repoId) ? buckets[repoId] : undefined
       if (!bucket) {
@@ -91,25 +89,14 @@ export function createUnreadBadgeWorktreesSelector(): (state: AppState) => reado
         listsByRepo.set(repoId, cached)
       }
       unread.push(...cached.worktrees)
-      ownedElsewhere.push(...cached.ownedElsewhere)
     }
     for (const repoId of listsByRepo.keys()) {
       if (!Object.hasOwn(buckets, repoId) || !buckets[repoId]) {
         listsByRepo.delete(repoId)
       }
     }
-    hasOwnedElsewhere = ownedElsewhere.length > 0
-    const next = hasOwnedElsewhere
-      ? unread.concat(
-          listUnreadParentsKeptByChildren(
-            ownedElsewhere,
-            selectSidebarChildrenByParentIdentity(state, state.runtimeStatusByEnvironmentId),
-            scope
-          )
-        )
-      : unread
-    if (!sameList(result, next)) {
-      result = next.length === 0 ? NO_UNREAD : next
+    if (!sameList(result, unread)) {
+      result = unread.length === 0 ? NO_UNREAD : unread
     }
     return result
   }

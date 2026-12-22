@@ -1,9 +1,10 @@
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import type { Worktree } from '../../../../../../../shared/worktree/types'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { ProjectUnreadChip } from './ProjectUnreadChip'
 
 const entry = (name: string): Worktree =>
-  ({ id: `repo::/w/${name}`, repoId: 'repo', displayName: name, lastActivityAt: 0 }) as Worktree
+  makeWorktree({ id: `repo::/w/${name}`, repoId: 'repo', displayName: name, isUnread: true })
 
 function HeaderLike({ label, entries }: { label: string; entries: readonly Worktree[] }) {
   // Mirrors the project header's title cluster so spacing and truncation match.

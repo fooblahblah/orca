@@ -26,7 +26,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 
 /** Inputs both counts read: which hosts the sidebar shows. */
-export function sameHostScope(previous: AppState, next: AppState): boolean {
+function sameHostScope(previous: AppState, next: AppState): boolean {
   return (
     previous.workspaceHostScope === next.workspaceHostScope &&
     previous.visibleWorkspaceHostIds === next.visibleWorkspaceHostIds &&
