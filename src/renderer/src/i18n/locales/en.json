@@ -26,7 +26,8 @@
     "title": "{{repo}} merge queue ({{count}})",
     "cardPosition": {
       "tooltip": "Merge queue: #{{position}} of {{total}}",
-      "label": "#{{position}}"
+      "label": "#{{position}}",
+      "menu": "Merge queue"
     }
   },
   "queueBatch": {

@@ -18,6 +18,7 @@ import { selectDrawnWorktreeCardStyle } from '@/store/appearance/worktree-card-s
 import { hasMultipleVisibleProjects } from '../../../../../../shared/project/catalog/hidden-projects'
 import { selectWorktreeCardIdentityScope } from '../template/worktree-card-identity-scope'
 import { AgentModelProperty } from './worktree-card-option-items'
+import { MergeQueueCardPositionMenuItem } from '../../worktree-list/rows/merge-queue/MergeQueueCardPositionMenuItem'
 
 const TRACKERS = ['issue', 'linear-issue', 'jira-issue'] as const satisfies CardDisplayChoiceId[]
 const MORE_DETAILS = ['ports', 'host', 'automation', 'cli'] as const satisfies CardDisplayChoiceId[]
@@ -161,6 +162,7 @@ export function WorktreeCardDisplayMenuItem({
         <Section label={t('sidebar.cardDisplay.links', 'Links')}>
           <IssuesRow />
           {isV1Card ? null : <PropertyRow id="pr" label={label} />}
+          {isV1Card ? null : <MergeQueueCardPositionMenuItem />}
           <PropertyRow id="comment" label={label} />
         </Section>
         <Section label={t('sidebar.cardDisplay.agents', 'Agents')}>
