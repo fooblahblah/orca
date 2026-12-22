@@ -10491,6 +10491,12 @@
           "environment": "Couldn’t start the naming agent",
           "emptyName": "The agent returned no usable name",
           "unknown": "The naming agent hit an error"
+        },
+        "ProjectUnreadChip": {
+          "hiddenUnread_one": "{{count}} unread workspace not shown",
+          "hiddenUnread_other": "{{count}} unread workspaces not shown",
+          "openHiddenUnread": "Open hidden unread workspace",
+          "more": "+{{count}} more"
         }
       },
       "shared": {

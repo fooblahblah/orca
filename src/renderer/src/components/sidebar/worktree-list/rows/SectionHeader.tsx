@@ -49,6 +49,7 @@ import { shouldIgnoreRepoHeaderToggle, toggleSectionHeaderCollapse } from './hea
 import { SectionHeaderCollapseAffordance } from './SectionHeaderCollapseAffordance'
 import { getWorktreeOptionId } from './option-dom'
 import type { SectionHeaderRowContext } from './section-header-row-context'
+import { ProjectUnreadHeaderChip } from './project-unread/ProjectUnreadChip'
 import type { Translate } from '@/i18n/use-translate'
 
 export function renderWorktreeSectionHeaderRow(
@@ -362,6 +363,7 @@ export function renderWorktreeSectionHeaderRow(
                   {isRepoHeader ? (
                     <RepoScanUnavailableIndicator repo={row.repo!} headerHostId={row.hostId} />
                   ) : null}
+                  <ProjectUnreadHeaderChip headerKey={row.key} />
                 </div>
               </div>
             </div>
