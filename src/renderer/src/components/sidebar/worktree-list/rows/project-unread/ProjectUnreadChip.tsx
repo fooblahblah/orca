@@ -41,6 +41,7 @@ export function ProjectUnreadChip({
         <button
           type="button"
           data-repo-header-action=""
+          data-project-unread-chip=""
           className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1 text-2xs leading-4 tabular-nums text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           aria-label={t(
             'auto.components.sidebar.ProjectUnreadChip.openHiddenUnread',

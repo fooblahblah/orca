@@ -13,6 +13,7 @@ import { Bell } from 'lucide-react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { appStoreActions } from '@/store/actions'
+import { ProjectsSectionUnreadChip } from '../worktree-list/rows/project-unread/ProjectsSectionUnreadChip'
 
 const LazyAgentsSidebarIntroPopoverContent = lazyWithPreload(
   () =>
@@ -200,7 +201,9 @@ const SidebarHeader = React.memo(function SidebarHeader({
       summary={
         inboxShowing ? (
           <span ref={activityCountTarget} className="flex shrink-0 items-center empty:hidden" />
-        ) : undefined
+        ) : (
+          <ProjectsSectionUnreadChip />
+        )
       }
       actions={
         <SidebarHeaderActions

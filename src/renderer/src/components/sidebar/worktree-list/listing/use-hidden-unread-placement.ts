@@ -16,8 +16,9 @@ export function usePublishHiddenUnreadPlacement(args: {
   rows: readonly HostSectionRow[]
   repoMap: ReadonlyMap<string, Repo>
   defaultHostId: ExecutionHostId
+  visible: boolean
 }): void {
-  const { rows, repoMap, defaultHostId } = args
+  const { rows, repoMap, defaultHostId, visible } = args
   const selectBadgeWorktrees = useMemo(() => createUnreadBadgeWorktreesSelector(), [])
   const badgeUnread = useAppStore(selectBadgeWorktrees)
   const botHidden = useBotHiddenWorktreeIdentities()
@@ -33,6 +34,7 @@ export function usePublishHiddenUnreadPlacement(args: {
       }),
     [rows, badgeUnread, botHidden, repoMap, defaultHostId]
   )
-  useEffect(() => publishHiddenUnread(placement), [placement])
+  // A folded list stays mounted; publishing nothing hands the whole total to the Projects header.
+  useEffect(() => publishHiddenUnread(visible ? placement : null), [placement, visible])
   useEffect(() => () => publishHiddenUnread(null), [])
 }

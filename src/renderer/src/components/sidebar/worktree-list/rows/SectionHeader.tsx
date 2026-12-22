@@ -345,7 +345,8 @@ export function renderWorktreeSectionHeaderRow(
                 </div>
               )}
 
-              <div className="min-w-0 flex-1">
+              {/* Hover actions overlay the title's right end; keep a hidden-unread chip clear of them. */}
+              <div className="min-w-0 flex-1 can-hover:group-hover:has-[[data-project-unread-chip]]:pr-16">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <div className={cn('min-w-0 truncate text-[13px] leading-4', headerTitleTone)}>
                     {label}
