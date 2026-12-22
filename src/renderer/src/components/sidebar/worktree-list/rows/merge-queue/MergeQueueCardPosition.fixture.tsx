@@ -14,7 +14,7 @@ function entry(
   return {
     prNumber,
     title: `PR ${prNumber}`,
-    url: `https://example.invalid/pull/${prNumber}`,
+    url: `https://github.com/org/app/pull/${prNumber}`,
     author: 'me',
     position,
     state: 'waiting',
@@ -48,11 +48,16 @@ function seed({ stale = false, show = true } = {}): void {
   useMergeQueueStore.setState({
     byRepo: { 'local-copy': { status: 'ok', snapshot: snapshot(stale) } },
     sourceRepoIdByRepoId: { 'ssh-copy': 'local-copy' },
-    showCardPosition: show
+    showCardPosition: show,
+    pollingCountByRepoId: { 'local-copy': 1 }
   })
 }
 
-const github = (number: number) => ({ provider: 'github', number })
+const github = (number: number, repo = 'org/app') => ({
+  provider: 'github',
+  number,
+  url: `https://github.com/${repo}/pull/${number}`
+})
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -83,6 +88,13 @@ function Cases({ reviewStale = false }: { reviewStale?: boolean }) {
           reviewStale={false}
         />
       </Row>
+      <Row label="org/lib #4537">
+        <MergeQueueCardPosition
+          repoId="local-copy"
+          review={github(4537, 'org/lib')}
+          reviewStale={false}
+        />
+      </Row>
       <Row label="ssh copy #4539">
         <MergeQueueCardPosition repoId="ssh-copy" review={github(4539)} reviewStale={false} />
       </Row>
@@ -102,6 +114,16 @@ export const staleReview = defineFixture({
   width: 240,
   setup: () => seed(),
   render: () => <Cases reviewStale />
+})
+
+// No header is polling this queue (e.g. not grouped by project), so its snapshot may be stale.
+export const notPolled = defineFixture({
+  width: 240,
+  setup: () => {
+    seed()
+    useMergeQueueStore.setState({ pollingCountByRepoId: {} })
+  },
+  render: () => <Cases />
 })
 
 export const switchedOff = defineFixture({

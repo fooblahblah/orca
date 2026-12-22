@@ -22,7 +22,7 @@ export function MergeQueueCardPosition({
   reviewStale
 }: {
   repoId: string
-  review: { provider: string; number: number }
+  review: { provider: string; number: number; url?: string }
   reviewStale: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()

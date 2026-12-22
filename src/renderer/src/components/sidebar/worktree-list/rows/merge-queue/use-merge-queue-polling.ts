@@ -85,6 +85,12 @@ export function useMergeQueuePolling(repo: Repo): void {
   }, [id, path, kind, executionHostId])
 
   useEffect(() => {
+    const store = useMergeQueueStore.getState()
+    store.startPolling(id)
+    return () => store.stopPolling(id)
+  }, [id])
+
+  useEffect(() => {
     if (cadence === 'off' || !canReadMergeQueue({ id, path, kind, executionHostId })) {
       return
     }

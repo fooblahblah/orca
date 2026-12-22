@@ -83,16 +83,38 @@ export type CardMergeQueuePosition = {
   stale: boolean
 }
 
+/** `host/owner/repo` of a PR URL, or null when it isn't one. */
+function pullRequestRepoKey(url: string | undefined): string | null {
+  if (!url) {
+    return null
+  }
+  try {
+    const { host, pathname } = new URL(url)
+    const [owner, repo, kind] = pathname.split('/').filter(Boolean)
+    return owner && repo && kind === 'pull' ? `${host}/${owner}/${repo}`.toLowerCase() : null
+  } catch {
+    return null
+  }
+}
+
 /** The queue is GitHub-only, so another provider's review with the same number never matches. */
 export function findCardMergeQueuePosition(
   result: HostedMergeQueueReadResult | undefined,
-  review: { provider: string; number: number } | null | undefined
+  review: { provider: string; number: number; url?: string } | null | undefined
 ): CardMergeQueuePosition | null {
   if (result?.status !== 'ok' || review?.provider !== 'github') {
     return null
   }
   const { snapshot } = result
-  const entry = snapshot.entries.find((candidate) => candidate.prNumber === review.number)
+  const reviewRepo = pullRequestRepoKey(review.url)
+  // Why: a card can link a same-numbered PR in another repo; only compare when both URLs parse.
+  const entry = snapshot.entries.find((candidate) => {
+    if (candidate.prNumber !== review.number) {
+      return false
+    }
+    const entryRepo = pullRequestRepoKey(candidate.url)
+    return reviewRepo === null || entryRepo === null || reviewRepo === entryRepo
+  })
   return entry
     ? {
         position: entry.position,
